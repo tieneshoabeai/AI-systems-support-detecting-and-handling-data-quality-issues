@@ -1,188 +1,86 @@
-# `workspaces` — Template: Hexagonal
-- Vì sao Hexagonal: quota 20 + tx strict + RBAC 3 tang + 2 adapter fail-safe
-- Bất biến chính: 2 adapter access/context rieng (context fail-safe try/catch), MAX_WORKSPACES_PER_USER=20, event WORKSPACE_DELETED trong transaction (§12)
-- Cấm: gộp entity/port/handler; đổi thứ tự guard/route; đổi hằng số quota/limit.
+# Module `workspaces` — Không Gian Làm Việc
 
----
-# MÔ-ĐUN `workspaces` — Không gian làm việc
+Sở hữu không gian làm việc (`workspaces`), thành viên, hạn mức số lượng workspace mỗi người dùng, dung lượng lưu trữ đã dùng và luồng nhượng quyền/rời nhóm. Cung cấp `WORKSPACE_CONTEXT_PORT` cho CASL để các module kiểm tra quyền theo workspace. Template: Simple, 13 tệp `.ts`.
 
-> **Đặc tả mô-đun & Tài liệu kỹ thuật**
+## 1. Vị trí và vai trò
 
-## 1. Thông tin phiên bản
+- Đường dẫn: `src/backend/src/modules/workspaces/`
+- Template: Simple (phẳng/service-based, 13 tệp `.ts`).
+- Sở hữu: collection `workspaces`.
+- Cung cấp: `WORKSPACE_REPOSITORY_PORT`, `WORKSPACE_ACCESS_PORT`, `WORKSPACE_CONTEXT_PORT` (qua `WorkspacesModule`), `WorkspacePolicyLoader`, `WorkspacesService`, entity `Workspace`, `WORKSPACE_ROLES` / `resolveWorkspaceRole` (qua [`index.ts`](./index.ts)).
+- Phụ thuộc: `users` (`UsersModule`, `USER_REPOSITORY_PORT` để kiểm tra người tạo, tìm người dùng theo email và lấy hồ sơ thành viên), `shared` (`JwtAuthGuard`, `PoliciesGuard`, `WORKSPACE_CONTEXT_PORT`, `TRANSACTION_PORT`, `OUTBOX_PORT`, `WORKSPACE_OUTBOX_EVENTS`, `EMAIL_SENDER_PORT`, mẫu email lời mời, phân trang keyset cursor, `resolveMongoSession`). Không phụ thuộc `projects`.
+- Được dùng bởi: `projects` (`WORKSPACE_REPOSITORY_PORT` và lắng nghe `WORKSPACE_OUTBOX_EVENTS.DELETED`), `datasets` (`WORKSPACE_ACCESS_PORT` kiểm tra hạn mức upload và cộng/trừ dung lượng), `feedback` và `realtime` (`WORKSPACE_ACCESS_PORT` phân giải vai trò thành viên), `overview` (`WORKSPACE_REPOSITORY_PORT` và `WorkspacePolicyLoader`), `shared` (`PoliciesGuard` nạp `WORKSPACE_CONTEXT_PORT`).
 
-- **Phiên bản hiện tại:** v1.1.0
-- **Cập nhật lần cuối:** 2026-11-21
-- **Đường dẫn mô-đun:** `src/backend/src/modules/workspaces` (38 tệp TypeScript)
-- **Tầng kiến trúc:** Clean Architecture 4 tầng (`domain` → `application` → `infrastructure` → `presentation`)
-- **Quy tắc tầng:** CA1–CA14 — xem [`../README.md`](../README.md)
-
-## 2. Mục đích & Phạm vi nghiệp vụ
-
-Workspace là **vùng chứa cấp cao nhất** trong mô hình phân quyền. Mọi project, dataset và phân tích đều nằm bên trong một workspace.
-
-```text
-User ---> Workspace ---> Project ---> Dataset ---> DataRecord
-        (owner/member)  (owner/member/viewer)
-```
-
-### 2.1. Tính năng thuộc phạm vi
-
-| Chức năng | Nội dung |
-|---|---|
-| CRUD workspace | Tạo, đọc, cập nhật, xoá mềm |
-| Thành viên | Thêm, xoá, liệt kê, chuyển quyền sở hữu, tự rời |
-| Hạn ngạch | Giới hạn số workspace/người dùng, dung lượng/workspace |
-| Phân quyền ngữ cảnh | Giải quyết vai trò workspace của người dùng theo từng request |
-| Sự kiện | `workspace.created`, `workspace.member_added`, `workspace.member_removed`, `workspace.owner_transferred`, `WORKSPACE_DELETED` |
-
-### 2.2. Cấu trúc thư mục
+## 2. Cây thư mục đầy đủ (13 tệp `.ts`)
 
 ```text
 workspaces/
-|-- domain/
-|   |-- entities/workspace.entity.ts
-|   |-- value-objects/
-|   |   |-- workspace-role.vo.ts     # owner | member + resolveWorkspaceRole
-|   |   `-- workspace-quota.vo.ts    # giới hạn 20 workspace/người dùng
-|   |-- events/workspace-events.ts
-|   `-- ports/
-|       |-- workspace.repository.port.ts
-|       `-- workspace.access.port.ts
-|-- application/
-|   |-- commands/                    # 8 command handler
-|   |-- queries/                     # 6 query handler
-|   |-- policy-loaders/workspace-policy.loader.ts
-|   |-- workspaces.types.ts
-|   `-- workspaces.utils.ts
-|-- infrastructure/
-|   |-- adapters/
-|   |   |-- workspace-access.adapter.ts
-|   |   `-- workspace-context.adapter.ts    # hiện thực WORKSPACE_CONTEXT_PORT
-|   `-- persistence/                  # schema, repository, mapper
-`-- presentation/
-    |-- controllers/workspaces.controller.ts
-    |-- dtos/                         # 6 DTO
-    `-- responses/workspace.response.ts
+├── workspaces.controller.ts     # @Controller('workspaces'), 10 route + 6 Zod schema DTO
+├── workspaces.service.ts        # WorkspacesService: 14 method CRUD, thành viên, lời mời, quota, cascade
+├── workspaces.repository.ts     # Hiện thực WORKSPACE_REPOSITORY_PORT (Mongoose, keyset cursor, khóa lạc quan)
+├── workspace.schema.ts          # WorkspaceSchema & WorkspaceMemberSchema (version, storage_used_bytes, index)
+├── workspace.mapper.ts          # toWorkspaceEntity (reconstitute), toMemberRecord, toMemberPersistence
+├── workspace.response.ts        # toWorkspaceResponse, toWorkspaceResponses (ẩn deletedAt)
+├── workspaces.types.ts          # Entity Workspace, WORKSPACE_ROLES, MAX_WORKSPACES_PER_USER, sự kiện, port
+├── workspaces.utils.ts          # memberSortSpec phục vụ sắp xếp & keyset cursor danh sách thành viên
+├── workspace-access.adapter.ts  # Hiện thực WORKSPACE_ACCESS_PORT ủy quyền sang WorkspacesService
+├── workspace-context.adapter.ts # Hiện thực WORKSPACE_CONTEXT_PORT cho CASL (fail-safe)
+├── workspace-policy.loader.ts   # WorkspacePolicyLoader nạp workspace theo :id cho @PolicyResource
+├── workspaces.module.ts         # Khai báo WorkspaceSchema, WorkspacesController, service, adapter, loader
+└── index.ts                     # Public contract của module
 ```
 
-## 3. Nhật ký Prompting & Quyết định kỹ thuật
+## 3. Mô hình nghiệp vụ, cổng và sự kiện ([`workspaces.types.ts`](./workspaces.types.ts), [`workspace.schema.ts`](./workspace.schema.ts), [`workspace-context.adapter.ts`](./workspace-context.adapter.ts), [`workspace-policy.loader.ts`](./workspace-policy.loader.ts))
 
-- **Yêu cầu người dùng / Ý đồ nghiệp vụ:** Làm `workspaces` là **tầng trung gian** của mô hình phân quyền 3 tầng: giữa vai trò hệ thống (`admin`/`analyst`) và vai trò project (`owner`/`member`/`viewer`). Mô-đun này phải trả lời duy nhất một câu hỏi: "người dùng này có quyền gì trong workspace này?"
+- Entity `Workspace`: `Workspace.create()` gán người tạo làm `owner` duy nhất trong `members`, `storageUsedBytes = 0`, `version = 1` và gắn domain event `workspace.created`; `rename()` kiểm tra tên (1..100 ký tự) và mô tả (tối đa 500 ký tự); `addMember()` chặn trùng thành viên; `removeMember()` chặn xóa Owner; `leave()` bắt buộc Owner nhượng quyền trước; `transferOwnershipTo()` hạ Owner cũ xuống `member` và nâng mục tiêu thành `owner`; `adjustStorageUsed()` chặn dung lượng âm.
+- Vai trò & hạn mức: `WORKSPACE_ROLES = ['owner', 'member']` (`resolveWorkspaceRole` chuẩn hóa cả giá trị cũ `editor`/`viewer` về `member`). `MAX_WORKSPACES_PER_USER = 20` giới hạn số workspace tối đa mà một tài khoản `analyst` được sở hữu (`admin` không giới hạn); hạn mức dung lượng lưu trữ khi nạp dataset kiểm tra qua `checkWorkspaceUploadQuota`.
+- Schema & phiên bản: `WorkspaceSchema` lưu `version` (tăng khi cập nhật hoặc nhượng quyền), đánh index trên `{ owner_id: 1, deleted_at: 1 }`, `{ 'members.user_id': 1, deleted_at: 1 }`, `{ name: 1 }`, `{ last_accessed_at: -1, deleted_at: 1 }`. `WorkspacesRepository` gắn Mongo session qua `resolveMongoSession` cho các truy vấn/cập nhật trong transaction.
+- Adapter & policy loader: `WorkspaceAccessAdapter` mở 3 thao tác qua `WORKSPACE_ACCESS_PORT` (`resolveUserWorkspaceRole`, `incrementStorageUsed`, `checkWorkspaceUploadQuota`); `WorkspaceContextAdapter` trả context rỗng thay vì ném lỗi khi gặp sự cố truy vấn (fail-safe); `WorkspacePolicyLoader` nạp workspace theo `:id` để `PoliciesGuard` kiểm tra quyền mức thực thể.
+- Sự kiện & xóa dây chuyền: `WORKSPACE_EVENTS` gồm các domain event trên entity (`workspace.created`, `workspace.member_added`, `workspace.member_removed`, `workspace.owner_transferred`) và `DELETED` = `WORKSPACE_OUTBOX_EVENTS.DELETED` (`WORKSPACE_DELETED`). `deleteWorkspace` thực hiện xóa mềm và ghi `WORKSPACE_DELETED` vào `OUTBOX_PORT` trong cùng một transaction (`TRANSACTION_PORT`) để `projects` xóa mềm dây chuyền các dự án bên trong.
 
-- **Lập luận kỹ thuật & Quyết định:**
+## 4. Method của `WorkspacesService` ([`workspaces.service.ts`](./workspaces.service.ts) — 14 method)
 
-1. **Vai trò workspace là nguồn sự thật duy nhất.** `resolveWorkspaceRole(ownerId, members, userId)` trong `workspace-role.vo.ts` là **hàm duy nhất** quyết định vai trò. Nó được dùng lại bởi `WorkspaceContextAdapter` để suy ra quyền ở tầng policy. Không viết lại điều kiện ở guard, ở handler, ở query — tránh mâu thuẫn.
+| Method | Mô tả |
+|---|---|
+| `createWorkspace(userId, dto)` | Kiểm tra hạn mức `MAX_WORKSPACES_PER_USER` (20) với `analyst`, tạo workspace (người tạo là `owner`), thêm thành viên hoặc gửi email lời mời cho `member_emails`. |
+| `listWorkspaces(user, q)` | Danh sách workspace phân trang keyset cursor (`search`, `role`, `sort`, `cursor`, `limit`); `admin` xem toàn hệ thống, `analyst` xem workspace mình tham gia. |
+| `getWorkspaces(user)` | Lấy danh sách workspace còn hoạt động của người dùng (`admin` lấy toàn bộ). |
+| `getWorkspaceById(id, touch?)` | Tra cứu workspace theo ObjectId hợp lệ, tùy chọn cập nhật `lastAccessedAt`. |
+| `updateWorkspace(id, dto)` | Đổi tên/mô tả qua `Workspace.rename()`, hỗ trợ khóa lạc quan `expectedVersion` (`ConflictError` khi lệch). |
+| `deleteWorkspace(id)` | Xóa mềm workspace và ghi `WORKSPACE_DELETED` vào outbox trong cùng transaction (strict — lỗi ghi outbox rollback cả `softDelete`). |
+| `listMembers(workspaceId, q)` | Danh sách thành viên kèm hồ sơ (`email`, `firstName`, `lastName`, `avatarUrl`), lọc `role`/`search` và phân trang keyset cursor. |
+| `addMember(workspaceId, dto, invitedByUserId?)` | Nếu email đã có tài khoản thì thêm trực tiếp (`invited: false`, hạ `owner` thành `member`); nếu chưa có thì gửi email lời mời (`invited: true`). |
+| `removeMember(workspaceId, memberUserId)` | Xóa thành viên khỏi workspace (entity chặn xóa Owner). |
+| `transferOwner(workspaceId, actorUserId, dto)` | Nhượng quyền Owner cho thành viên theo email kèm `expectedVersion` bắt buộc (`ConflictError` khi lệch `version`). |
+| `leaveWorkspace(workspaceId, userId)` | Thành viên tự rời workspace (Owner phải nhượng quyền trước). |
+| `incrementStorageUsed(workspaceId, deltaBytes)` | Cộng/trừ `storage_used_bytes` (strict, không nuốt lỗi để bảo toàn transaction/retry). |
+| `checkWorkspaceUploadQuota(workspaceId, incomingBytes, quotaBytes)` | Chặn upload vượt hạn mức dung lượng workspace (`RateLimitExceededError`). |
+| `resolveUserWorkspaceRole(workspaceId, userId)` | Phân giải vai trò `'owner' \| 'member' \| null` của người dùng trong workspace. |
 
-2. **Vai trò `editor` / `viewer` trong `members[]` được chuẩn hoá thành `member`.** Chỉ còn 2 vai trò `owner` | `member` ở tầng workspace. Logic chi tiết hơn nằm ở tầng project. Cách này giữ mô hình 3 tầng dễ đọc và dễ kiểm chứng.
+## 5. Route đầy đủ ([`workspaces.controller.ts`](./workspaces.controller.ts) — 10 route)
 
-3. **Hạn ngạch số workspace/người dùng = 20.** Nếu không giới hạn, một tài khoản có thể tạo hàng loạt workspace và gửi lời mời tới hàng loạt địa chỉ — biến hệ thống thành công cụ spam. Admin hệ thống **không** bị giới hạn. Chỉ tính workspace mà người dùng làm **owner** (không tính workspace chỉ là thành viên).
-
-4. **Quota dung lượng theo `storage_used_bytes`** được đồng bộ bằng lệnh tăng của các mô-đun, tránh truy vấn đếm lại.
-
-5. **Cascade xoá qua domain event, bọc transaction MongoDB.** Xoá workspace phải xoá project → dataset → record. Làm trực tiếp trong handler sẽ tạo trạng thái nửa vời. Dùng outbox event + transaction để bảo đảm nhất quán.
-
-- **Hiện vật đã tạo / đã sửa:**
-
-- `domain/value-objects/workspace-role.vo.ts` — `WorkspaceRole`, `resolveWorkspaceRole`.
-- `domain/value-objects/workspace-quota.vo.ts` — `MAX_WORKSPACES_PER_USER = 20`, `WorkspaceQuotaExceededError`.
-- `infrastructure/adapters/workspace-context.adapter.ts` — hiện thực `WORKSPACE_CONTEXT_PORT`, **fail-safe** (lỗi trả về tập rỗng).
-- `application/policy-loaders/workspace-policy.loader.ts` — nạp tài nguyên cho kiểm tra instance.
-- `application/commands/delete-workspace.handler.ts` — phát `WORKSPACE_DELETED`.
-
-## 4. Đặc tả giao tiếp kỹ thuật
-
-### 4.1. Điểm cuối (Endpoints)
-
-| Phương thức | Đường dẫn | Chính sách | Mô tả |
+| Phương thức | Đường dẫn đầy đủ | Bảo vệ | Mô tả |
 |---|---|---|---|
-| `POST` | `/api/v1/workspaces` | Đăng nhập | Tạo workspace (tự động là owner) |
-| `GET` | `/api/v1/workspaces` | Đăng nhập | Danh sách workspace tôi tham gia |
-| `GET` | `/api/v1/workspaces/:id` | Thành viên | Chi tiết |
-| `PATCH` | `/api/v1/workspaces/:id` | Owner | Cập nhật |
-| `DELETE` | `/api/v1/workspaces/:id` | Owner | Xoá mềm (cascade project) |
-| `GET` | `/api/v1/workspaces/:id/members` | Thành viên | Danh sách thành viên |
-| `POST` | `/api/v1/workspaces/:id/members` | Owner | Thêm thành viên |
-| `DELETE` | `/api/v1/workspaces/:id/members/:userId` | Owner | Xoá thành viên (không xoá owner) |
-| `POST` | `/api/v1/workspaces/:id/transfer-owner` | Owner hiện tại | Chuyển quyền sở hữu |
-| `POST` | `/api/v1/workspaces/:id/leave` | Thành viên (trừ owner) | Tự rời workspace |
+| POST | `/api/v1/workspaces` | JWT + `can(Create, 'Workspace')` | Tạo không gian làm việc mới, hỗ trợ mời kèm `member_emails` (WS-01). |
+| GET | `/api/v1/workspaces` | JWT + `can(Read, 'Workspace')` | Danh sách workspace phân trang keyset cursor, tìm kiếm, lọc `role`, sắp xếp (WS-02). |
+| GET | `/api/v1/workspaces/:id` | JWT + `WorkspacePolicyLoader` (`Read`) | Xem chi tiết workspace và cập nhật `lastAccessedAt` (WS-03). |
+| PATCH | `/api/v1/workspaces/:id` | JWT + `WorkspacePolicyLoader` (`Update`) | Cập nhật tên/mô tả, hỗ trợ `expectedVersion` (WS-04). |
+| DELETE | `/api/v1/workspaces/:id` | JWT + `WorkspacePolicyLoader` (`Delete`) | Xóa mềm workspace và phát sự kiện cascade sang `projects` (WS-05, 204). |
+| GET | `/api/v1/workspaces/:id/members` | JWT + `WorkspacePolicyLoader` (`Read`) | Danh sách thành viên phân trang keyset cursor, tìm kiếm/lọc/sắp xếp (WS-06). |
+| POST | `/api/v1/workspaces/:id/members` | JWT + `WorkspacePolicyLoader` (`Update`) | Thêm thành viên hoặc gửi lời mời qua email nếu chưa có tài khoản (WS-07). |
+| DELETE | `/api/v1/workspaces/:id/members/:userId` | JWT + `WorkspacePolicyLoader` (`Update`) | Xóa thành viên khỏi workspace. |
+| POST | `/api/v1/workspaces/:id/transfer-owner` | JWT + `WorkspacePolicyLoader` (`Update`) | Nhượng quyền Workspace Owner, bắt buộc `expectedVersion` (WS-09). |
+| POST | `/api/v1/workspaces/:id/leave` | JWT + `WorkspacePolicyLoader` (`Read`) | Thành viên rời workspace (WS-10). |
 
-### 4.2. Giao diện / Provider được xuất ra ngoài
+## 6. Bất biến và cấm kỵ
 
-`src/backend/src/modules/workspaces/index.ts` xuất hợp đồng công khai:
+- Mỗi workspace luôn có đúng một Owner (`ownerId` khớp thành viên có `role = 'owner'`); Owner không thể bị xóa và không thể rời nhóm khi chưa nhượng quyền.
+- Không xóa cứng workspace; xóa mềm bắt buộc nằm chung transaction với bản ghi outbox `WORKSPACE_DELETED`.
+- `incrementStorageUsed` không nuốt lỗi: lỗi cập nhật dung lượng phải ném ra để rollback transaction hoặc kích hoạt cơ chế retry của Inbox.
+- Lỗi gửi email lời mời (SMTP chưa cấu hình hoặc lỗi mạng) chỉ ghi cảnh báo, không làm hỏng thao tác tạo workspace hay thêm thành viên.
+- `WorkspaceContextAdapter` chịu lỗi: sự cố truy vấn trả context rỗng để không làm sập toàn bộ request.
+- Module khác chỉ import qua [`index.ts`](./index.ts), không import sâu tệp nội bộ.
 
-| Tên xuất | Vai trò |
-|---|---|
-| `WorkspacesModule` | Mô-đun Nest |
-| Thực thể `Workspace`, `WorkspaceRole` | Hợp đồng domain |
-| `WORKSPACE_REPOSITORY_PORT` | Cổng truy vấn workspace |
-| `WorkspaceQuotaExceededError` | Lỗi nghiệp vụ |
+## 7. Test liên quan
 
-> `WORKSPACE_CONTEXT_PORT` **không** thuộc hợp đồng công khai của mô-đun `workspaces` — nó là cổng tầng `shared` (`shared/application/ports/workspace-context.port.ts`), được `workspaces` **hiện thực** qua `infrastructure/adapters/workspace-context.adapter.ts` (fail-safe: lỗi trả về tập rỗng).
-
-### 4.3. Sự kiện domain phát ra
-
-| Sự kiện | Khi nào | Mục đích |
-|---|---|---|
-| `workspace.created` | Tạo workspace | Audit log |
-| `workspace.member_added` | Thêm thành viên | Thông báo + audit log |
-| `workspace.member_removed` | Xoá thành viên | Thông báo + audit log |
-| `workspace.owner_transferred` | Chuyển owner | Thông báo cho cả hai bên |
-| `WORKSPACE_DELETED` | Xoá workspace | Kích hoạt cascade xoá project |
-
-## 5. Ràng buộc & Tiêu chuẩn bất biến
-
-### 5.1. Bất biến nghiệp vụ
-
-- Workspace **phải** có `ownerId`. Không tồn tại workspace không có chủ sở hữu.
-- Chỉ `owner` được thêm / xoá thành viên, chuyển quyền sở hữu.
-- **Không** xoá chính owner qua `DELETE /members/:userId` — phải dùng `transfer-owner` trước.
-- Owner phải `transfer-owner` trước khi `leave`.
-- Số workspace mà người dùng làm **owner** không vượt quá `MAX_WORKSPACES_PER_USER = 20` (trừ admin).
-- `storage_used_bytes` không được vượt `WORKSPACE_STORAGE_QUOTA_BYTES`; tổng không vượt `STORAGE_MAX_QUOTA_BYTES`.
-- Tên workspace **duy nhất** trong các workspace chưa xoá mềm (partial unique index).
-
-### 5.2. Xoá mềm (Soft Delete)
-
-- **Chuẩn:** `deleted_at: Date | null` — trường này **null** nghĩa là bản ghi đang hoạt động.
-- **Quy tắc truy vấn:** mọi truy vấn mặc định luôn lọc `deleted_at: null`. Repository nền (`shared/infrastructure/database/base-mongo.repository.ts`) áp dụng điều này tự động.
-- **Chơi index Partial Unique:** `partialFilterExpression: { deleted_at: null }` — cho phép tài khoản / tên / email đã xoá mềm được tạo lại.
-
-### 5.3. Bảo mật
-
-| Vấn đề | Cách xử lý |
-|---|---|
-| Truy cập workspace người khác | Policy loader nạp instance + kiểm tra `ownerId` / `members` |
-| IDOR qua `workspaceId` trong URL | Kiểm tra động của `PoliciesGuard` kiểm tra thuộc tính instance |
-| Spam workspace + mời người | Hạn ngạch 20 workspace/người dùng, chỉ owner mới gửi mời |
-| Xoá nhầm workspace người khác | Chỉ owner được xoá; policy loader kiểm tra instance |
-| Vượt hạn ngạch dung lượng | Kiểm tra quota trước khi ghi, trả lỗi domain |
-| Truy vấn ngữ cảnh lỗi | Adapter fail-safe trả tập rỗng thay vì ném lỗi |
-
-### 5.4. Phân quyền
-
-| Tuyến đường | Chính sách |
-|---|---|
-| `POST /workspaces` | Đăng nhập — tự động là owner |
-| `GET /workspaces` | Lọc theo vai trò của tôi |
-| `GET /workspaces/:id` | Thành viên |
-| `PATCH /workspaces/:id`, `DELETE /workspaces/:id` | Owner |
-| `GET /workspaces/:id/members` | Thành viên |
-| `POST /workspaces/:id/members`, `DELETE .../members/:userId` | Owner |
-| `POST /workspaces/:id/transfer-owner` | Owner hiện tại |
-| `POST /workspaces/:id/leave` | Thành viên (trừ owner) |
-
-**Suy ra quyền project từ vai trò workspace:** WS-OWNER → PROJ-OWNER (toàn quyền trên mọi project của workspace); WS-MEMBER → lấy đúng vai trò ghi trong `project.members`, nếu không có → PROJ-VIEWER.
-
-## 6. Lịch sử thay đổi
-
-### 2026-11-21
-- **v1.1.0** / 2026-11-21 / Viết lại README mô-đun đầy đủ theo chuẩn 6 phần / Yêu cầu tái đọc / Tài liệu mẫu chuẩn
-
-### 2026-11-XX
-- **v1.0.0** / 2026-11-XX / Bổ sung `workspace-context.adapter.ts` hiện thực `WORKSPACE_CONTEXT_PORT` / Bổ sung tầng ngữ cảnh cho mô hình phân quyền 3 tầng / `modules/workspaces`, `shared/application/ports`
-- **v0.9.0** / 2026-11-XX / Bổ sung hạn ngạch `MAX_WORKSPACES_PER_USER` và quota dung lượng / Chống spam + bảo vệ hạ tầng / `modules/workspaces`
-- **v0.7.0** / 2026-11-XX / Cascade xoá workspace → project → dataset, bọc transaction MongoDB / Tránh trạng thái nửa vời / `modules/workspaces`, `modules/projects`, `modules/datasets`
-- **v0.3.0** / 2026-11-XX / Bổ sung `transfer-owner` và `leave` / Vòng đời sở hữu an toàn / `modules/workspaces`
-- **v0.1.0** / 2026-11-XX / Tạo mô-đun, tách thành viên vào mảng `members[]` / Kiến trúc Clean Architecture / `modules/workspaces`
-
-- **Định dạng:** `[Phiên bản] / [Ngày] / [Thay đổi gì] / [Lý do] / [Ảnh hưởng đến đâu]`
+`test/unit/workspaces/` (`workspace-entity.spec.ts`, `workspaces.spec.ts`, `workspace-invitation-email.spec.ts`), `test/unit/workflows/cascade-workspace-delete.spec.ts`, `test/unit/arch/open-09-strict-transaction.spec.ts`, `test/integration/` (`repositories.spec.ts`, `cascade-delete.spec.ts`, `open09-transaction-rollback.spec.ts`), `test/e2e/workspace-project.e2e-spec.ts`, `test/e2e/security/authorization.e2e-spec.ts`.

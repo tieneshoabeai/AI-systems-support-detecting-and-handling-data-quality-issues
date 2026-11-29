@@ -17,32 +17,26 @@ import { Connection, Model, Types } from 'mongoose';
 import {
   AnalysisRunSchema,
   type IAnalysisRun,
-} from '../../src/modules/analysis/infrastructure/persistence/analysis-run.schema';
+} from '../../src/modules/analysis/analysis-run.schema';
 import {
   AnalysisResultSchema,
   type IAnalysisResult,
-} from '../../src/modules/analysis/infrastructure/persistence/analysis-result.schema';
-import {
-  AiJobSchema,
-  type IAiJob,
-} from '../../src/modules/analysis/infrastructure/persistence/ai-job.schema';
+} from '../../src/modules/analysis/analysis-result.schema';
+import { AiJobSchema, type IAiJob } from '../../src/modules/analysis/ai-job.schema';
 import {
   CellEvidenceSchema,
   type ICellEvidence,
-} from '../../src/modules/analysis/infrastructure/persistence/cell-evidence.schema';
+} from '../../src/modules/analysis/cell-evidence.schema';
 import {
   ProjectSaveSchema,
   type IProjectSave,
-} from '../../src/modules/analysis/infrastructure/persistence/project-save.schema';
-import {
-  ReportJobSchema,
-  type IReportJob,
-} from '../../src/modules/analysis/infrastructure/persistence/report-job.schema';
+} from '../../src/modules/analysis/project-save.schema';
+import { ReportJobSchema, type IReportJob } from '../../src/modules/analysis/report-job.schema';
 import {
   FewShotExampleSchema,
   type IFewShotExample,
-} from '../../src/modules/analysis/infrastructure/persistence/few-shot-example.schema';
-import { AnalysisRepository } from '../../src/modules/analysis/infrastructure/persistence/analysis.repository';
+} from '../../src/modules/analysis/few-shot-example.schema';
+import { AnalysisRepository } from '../../src/modules/analysis/analysis.repository';
 import { detectInfra, openTestConnection } from '../helpers/test-infra';
 
 describe('B2.5 — AnalysisRepository trên MongoDB thật', () => {
@@ -377,6 +371,34 @@ describe('B2.5 — AnalysisRepository trên MongoDB thật', () => {
         })) as never,
       );
       expect(await repo.findEvidencesByRun(runId, 2)).toHaveLength(2);
+    });
+
+    it('findEvidenceSamples lọc theo run/loại/cột, phân trang bằng afterId, không trùng không sót', async () => {
+      const run = oid();
+      const ev = (over: Record<string, unknown>): Record<string, unknown> => ({
+        analysisRunId: run, projectId: oid(), datasetId: oid(), column: 'email', kind: 'missing', rowIndex: 0, ...over,
+      });
+      await repo.insertEvidences([
+        ...[0, 1, 2, 3, 4].map((rowIndex) => ev({ rowIndex })),
+        ev({ kind: 'outlier', rowIndex: 9 }),
+        ev({ column: 'age', rowIndex: 8 }),
+        ev({ analysisRunId: oid(), rowIndex: 7 }),
+      ] as never);
+      const q = { runId: run, kind: 'missing' as const, column: 'email' };
+      const p1 = await repo.findEvidenceSamples({ ...q, limit: 3 });
+      const p2 = await repo.findEvidenceSamples({ ...q, limit: 3, afterId: p1.at(-1)?.id ?? '' });
+      expect([...p1, ...p2].map((e) => e.rowIndex).sort()).toEqual([0, 1, 2, 3, 4]);
+      expect(await repo.findEvidenceSamples({ runId: run, limit: 100 })).toHaveLength(7);
+      expect(await repo.findEvidenceSamples({ runId: 'xxx', limit: 5 })).toEqual([]);
+    });
+
+    it('findLatestJobByRun trả job có attempt lớn nhất của đúng run', async () => {
+      const run = oid();
+      await repo.createJob(makeJobInput({ analysisRunId: run, attempt: 0 }) as never);
+      const last = await repo.createJob(makeJobInput({ analysisRunId: run, attempt: 2 }) as never);
+      await repo.createJob(makeJobInput({ attempt: 9 }) as never);
+      expect((await repo.findLatestJobByRun(run))?.id).toBe(last.id);
+      expect(await repo.findLatestJobByRun(oid())).toBeNull();
     });
   });
 

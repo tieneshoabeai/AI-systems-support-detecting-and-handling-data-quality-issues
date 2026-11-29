@@ -2,8 +2,7 @@
  * Public contract của module REALTIME.
  *
  * Các module khác chỉ được import qua file này (quy tắc CA8 — cross-module
- * import phải đi qua public contract), không import sâu vào
- * `domain/ports/...` hay `application/...`.
+ * import phải đi qua public contract), không import sâu vào file nội bộ của module.
  *
  * Lưu ý kiến trúc (CA5):
  * Hợp đồng push realtime là hạ tầng cross-cutting nên **bản chuẩn** nằm ở

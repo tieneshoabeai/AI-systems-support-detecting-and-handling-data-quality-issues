@@ -1,244 +1,133 @@
-# `analysis` — Template: Hexagonal
-- Vì sao Hexagonal: AI worker + RAM guard + cardinality guard + 7 schema + 14 util + 3 service
-- Bất biến chính: worker + RAM/cardinality + OPEN-06/GD7/GD9/GD12, giu ~14 util + 3 service (ai-worker, rag-few-shot, report-worker) tach (§12)
-- Cấm: gộp entity/port/handler; đổi thứ tự guard/route; đổi hằng số quota/limit.
+# Module `analysis` — Phân Tích DQ + AI + Báo Cáo
 
----
-# MÔ-ĐUN `analysis` — Phân tích chất lượng dữ liệu & AI
+Trung tâm phân tích chất lượng dữ liệu: thuật toán DQ và thống kê nội bộ (không cần AI) + job AI `corr-v1` chạy nền + Tổng kết + báo cáo PDF. Mọi kết quả đều gắn `input_fingerprint` để phát hiện dữ liệu hoặc cấu hình đã đổi. Template: Simple, 44 tệp `.ts` (43 tệp mã nguồn + 1 tệp spec nội bộ).
 
-> **Đặc tả mô-đun & Tài liệu kỹ thuật**
+## 1. Vị trí và vai trò
 
-## 1. Thông tin phiên bản (Version Information)
+- Đường dẫn: `src/backend/src/modules/analysis/`
+- Template: Simple (phẳng/service-based, 44 tệp `.ts`: 43 tệp mã nguồn + [`corr-vif-ai.spec.ts`](./corr-vif-ai.spec.ts), kèm thư mục font nhúng `assets/fonts/`).
+- Sở hữu: 7 collection (`analysisruns`, `analysisresults`, `aijobs`, `cellevidences`, `fewshotexamples`, `projectsaves`, `reportjobs`).
+- Cung cấp: `AnalysisRepository`, `ANALYSIS_REPOSITORY_PORT`, `RAG_FEW_SHOT_PORT`, `RagFewShotService` (qua `AnalysisModule`), cùng `AnalysisService`, `AnalysisReportService`, `AnalysisJobPolicyLoader`, `AnalysisRunPolicyLoader`, các hằng và hàm tiện ích tương quan / RAG few-shot (qua [`index.ts`](./index.ts)).
+- Phụ thuộc: `datasets` (`DatasetsModule`, `DATASET_REPOSITORY_PORT`, `RECORD_QUERY_PORT`), `projects` (`ProjectsModule`, `PROJECT_ACCESS_PORT`, `ProjectScopePolicyLoader`), `notifications` (`NotificationsModule`, `NOTIFICATION_REPOSITORY_PORT`, `dispatchNotificationViaPorts`), `users` (`UsersModule`, `USER_REPOSITORY_PORT` kiểm tra công tắc nhận thông báo), `realtime` (`REALTIME_PORT` từ `@Global() RealtimeModule`, đẩy `analysis.completed`, `analysis.failed`, `ai.job.status` và sự kiện thông báo), `audit` (`AUDIT_LOGGER_PORT` từ `@Global() AuditModule`, ghi `AI_JOB_RETRIED`, `AI_RESULT_INGESTED`, `REPORT_FILE_DOWNLOADED`), `shared` (`StorageModule` / `STORAGE_PORT`, `JwtAuthGuard`, `PoliciesGuard`, `ZodValidationPipe`, `DEFAULT_EMBEDDING_DIM` / `normalizeEmbeddingDim`, `chart-data.util`, `missing-tokens.util`, `resolveMongoSession`).
+- Được dùng bởi: `feedback` (`AnalysisModule`, `ANALYSIS_REPOSITORY_PORT`, `RAG_FEW_SHOT_PORT`, `computeTrustScore`, `extractErrorType`, `isEligibleForStore`, `mapFeedbackLabelToExampleLabel`, `normalizeExample`, `stripIdentifiers`).
 
-- **Phiên bản hiện tại:** v1.1.0
-- **Cập nhật lần cuối:** 2026-11-21
-- **Đường dẫn mô-đun:** `src/backend/src/modules/analysis` (56 tệp TypeScript)
-- **Tầng kiến trúc:** Clean Architecture 4 tầng (`domain` → `application` → `infrastructure` → `presentation`)
-- **Quy tắc tầng:** CA1–CA14 — xem [`../README.md`](../README.md)
-
-## 2. Mục đích & Phạm vi nghiệp vụ (Scope & Responsibility)
-
-Mô-đun lõi của hệ thống: chạy **phân tích chất lượng dữ liệu (DQ)** bằng thống kê xác định, sau đó giao cho **AI cục bộ** diễn giải kết quả và sinh khuyến nghị.
-
-```text
-Dataset ---> Chạy phân tích ---> Quy tắc DQ (xác định) ---> AI Grounding ---> Suy luận AI
-                  |                                                       |
-                    `------------------> Kết quả phân tích <---------------- Chuỗi AI Job
-                                        |
-                                        |---> Báo cáo (PDF)
-                                        |---> Tóm tắt (Summary)
-                                        `---> Phản hồi (Human-in-the-Loop)
-```
-
-### 2.1. Tính năng thuộc phạm vi
-
-| Chức năng | Nội dung |
-|---|---|
-| Chạy phân tích | Thống kê DQ, tương quan, VIF, trùng lặp, ngoại lai |
-| AI Job | Đưa job vào hàng đợi, worker thực thi, retry, lease, heartbeat |
-| Kết quả | Lưu & đọc kết quả chạy phân tích, ô bằng chứng (cell evidence) |
-| Báo cáo | Sinh PDF từ kết quả |
-| Tóm tắt | Tạo & đọc bản tóm tắt |
-| RAG few-shot | Thu thập phản hồi, chọn ví dụ cho prompt tối ưu |
-
-### 2.2. Cấu trúc thư mục
+## 2. Cây thư mục đầy đủ (43 tệp `.ts` + font PDF)
 
 ```text
 analysis/
-|-- domain/                            # Toàn bộ thuật toán thuần, không framework
-|   |-- dq.util.ts                    # DQ-01/02: thiếu, sai kiểu, trùng lặp
-|   |-- stats.util.ts                 # Thống kê mô tả
-|   |-- correlation.util.ts           # Pearson, Spearman, Cramer's V, Eta^2
-|   |-- vif.util.ts                   # VIF (đa cộng tuyến)
-|   |-- column-role.util.ts           # Phân vai trò cột
-|   |-- date-parse.util.ts            # Nhận diện thứ tự ngày/tháng
-|   |-- impact.util.ts                # Mức độ ảnh hưởng của finding
-|   |-- suspicion.util.ts             # Nghi vấn (quy tắc dựa trên mẫu)
-|   |-- ai-grounding.util.ts          # Chuẩn bị grounding cho AI
-|   |-- pii-mask.util.ts              # Che PII trước khi gửi AI
-|   |-- top-n.util.ts                 # Top-N
-|   |-- input-fingerprint.util.ts     # Dấu vân tay đầu vào
-|   |-- rag-few-shot.util.ts          # Chuẩn hoá & chọn ví dụ few-shot
-|   `-- ports/
-|       |-- analysis.repository.port.ts
-|       `-- rag-few-shot.port.ts
-|-- application/
-|   |-- commands/
-|   |   |-- run-analysis.handler.ts          # Chạy phân tích
-|   |   |-- build-prompt-for-job.handler.ts  # Dựng prompt
-|   |   |-- ingest-ai-result.handler.ts      # Nạp kết quả AI
-|   |   |-- retry-job.handler.ts             # Thử lại job
-|   |   |-- request-report.handler.ts        # Yêu cầu báo cáo
-|   |   `-- create-summary.handler.ts        # Tạo tóm tắt
-|   |-- queries/                     # 5 query handler
-|   |-- services/
-|   |   |-- ai-worker.service.ts            # Worker AI
-|   |   |-- rag-few-shot.service.ts
-|   |   `-- report-worker.service.ts
-|   |-- ports/
-|   |   |-- ai-inference.port.ts             # Cổng suy luận AI
-|   |   `-- resource-guard.port.ts           # Cổng bảo vệ tài nguyên
-|   |-- report-content.util.ts               # Nội dung báo cáo (mục PDF)
-|   |-- pdf-builder.util.ts                  # Dựng PDF
-|   `-- policy-loaders/                     # 2 loader
-|-- infrastructure/
-|   |-- ai/
-|   |   |-- local-inference.adapter.ts       # Ollama / vLLM
-|   |   `-- system-resource-guard.adapter.ts # Đọc /proc/meminfo
-|   `-- persistence/                        # 7 schema
-`-- presentation/
-    |-- controllers/analysis.controller.ts
-    |-- controllers/report.controller.ts
-    |-- controllers/summary.controller.ts
-    `-- dtos/run-analysis.dto.ts
+├── analysis.controller.ts               # @Controller() bare, 5 route phân tích & AI job + RunAnalysisSchema
+├── summary.controller.ts                # @Controller() bare, 2 route tạo & xem Tổng kết
+├── report.controller.ts                 # @Controller() bare, 2 route yêu cầu & tải PDF (audit REPORT_FILE_DOWNLOADED)
+├── analysis.service.ts                  # AnalysisService: 6 method phân tích DQ/tương quan/VIF & vòng đời AI job corr-v1
+├── analysis-report.service.ts           # AnalysisReportService: 5 method tạo/đọc Tổng kết & yêu cầu/tải báo cáo PDF
+├── ai-worker.service.ts                 # AiWorkerService: poll job AI corr-v1, lease/heartbeat, gọi suy luận & grounding
+├── report-worker.service.ts             # ReportWorkerService: poll ReportJob theo lease, dựng PDF & tải lên Storage
+├── rag-few-shot.service.ts              # RagFewShotService: hiện thực RAG_FEW_SHOT_PORT (cơ chế T1)
+├── analysis-notifier.service.ts         # AnalysisNotifierService: gửi thông báo analysis_completed/failed, ai_analysis_ready
+├── analysis.repository.ts               # Hiện thực ANALYSIS_REPOSITORY_PORT trên 7 Mongoose model
+├── analysis.mapper.ts                   # Chuyển đổi tài liệu Mongoose sang các bản ghi miền phẳng
+├── local-inference.adapter.ts           # Hiện thực AiInferencePort (vLLM prod / Ollama dev, không log prompt)
+├── system-resource-guard.adapter.ts     # Hiện thực RESOURCE_GUARD_PORT đọc /proc/meminfo chặn job khi thiếu RAM
+├── analysis-job-policy.loader.ts        # AnalysisJobPolicyLoader nạp project/workspace theo :jobId chống IDOR
+├── analysis-run-policy.loader.ts        # AnalysisRunPolicyLoader nạp project/workspace theo :analysisId
+├── analysis-run.schema.ts               # AnalysisRunSchema (project_id, dataset_id, status, input_fingerprint, config)
+├── analysis-result.schema.ts            # AnalysisResultSchema (dq_summary, correlationMatrix, vif, suspicions, charts)
+├── ai-job.schema.ts                     # AiJobSchema (pending/running/succeeded/failed/skipped, attempt, lease)
+├── few-shot-example.schema.ts           # FewShotExampleSchema (collection fewshotexamples, embedding, trust_score)
+├── evidence-sample.util.ts              # parseFindingId, toEvidenceSampleItem (che giá trị ô lỗi)
+├── cell-evidence.schema.ts              # CellEvidenceSchema (missing/duplicate/invalid_type/outlier, value_masked)
+├── project-save.schema.ts               # ProjectSaveSchema lưu bản chụp Tổng kết & cờ is_stale
+├── report-job.schema.ts                 # ReportJobSchema lưu tiến trình sinh PDF, storage_key, lease_expires_at, attempt
+├── analysis.types.ts                    # Port, record interface, AiInferencePort, RESOURCE_GUARD_PORT, extractJsonObject
+├── analysis.utils.ts                    # maskSampleValue bọc pii-mask.util theo cờ PII & vai trò cột
+├── analysis-limit.util.ts               # DEFAULT_ANALYSIS_MAX_ROWS (50000), AnalysisConcurrencyGuard (trả 429)
+├── pdf-builder.util.ts                  # buildReportPdfAsync với pdfkit & font DejaVuSans giữ dấu tiếng Việt
+├── report-content.util.ts               # Hàm thuần buildReportSections dựng nội dung báo cáo PDF đầy đủ
+├── dq.util.ts                           # DQ-01 thiếu, DQ-02 trùng dòng, DQ-03 sai kiểu, DQ-04 ngoại lệ (IQR / Modified-Z)
+├── stats.util.ts                        # Thống kê mô tả, skewness, đánh giá mất cân bằng lớp, phân tích chuỗi thời gian
+├── correlation.util.ts                  # pearson/spearman/cramers_v/eta_squared + MAX_CORRELATION_CELLS (10000000)
+├── vif.util.ts                          # Hệ số phóng đại phương sai VIF đa cộng tuyến (ml-matrix)
+├── suspicion.util.ts                    # detectSuspicions (15 mẫu nghi vấn nội bộ cho Tổng kết/PDF, không gửi AI)
+├── column-role.util.ts                  # Tự suy luận vai trò cột identifier/category/measure/text/datetime
+├── impact.util.ts                       # Xếp hạng mức ảnh hưởng high/medium/low, THRESHOLDS & khuyến nghị theo nhóm DQ
+├── ai-grounding.util.ts                 # buildCorrV1Prompt & groundAiAssessment (Zod strict chống ảo giác số liệu AI)
+├── rag-few-shot.util.ts                 # embedText (FNV-1a L2), cosineSimilarity, rankFewShot, stripIdentifiers (trần 50000)
+├── pii-mask.util.ts                     # maskForAi che email/điện thoại/CCCD -> ***, identifier/text -> dạng hình thái
+├── top-n.util.ts                        # DEFAULT_TOP_N (50), MAX_TOP_N (100), resolveTopN
+├── date-parse.util.ts                   # Phân tích ngày chặt, tự suy thứ tự dmy/mdy trên toàn cột
+├── input-fingerprint.util.ts            # computeInputFingerprint (FINGERPRINT_VERSION = 2, theo khóa cột c{i})
+├── analysis.module.ts                   # Khai báo 7 schema, 3 controller, 6 service, repository, 2 adapter, 2 loader
+├── index.ts                             # Public contract của module
+├── corr-vif-ai.spec.ts                  # Unit test nội bộ kiểm chứng tương quan, VIF, grounding, RAG, DQ-01..04
+└── assets/fonts/
+    ├── DejaVuSans.ttf                   # Font Unicode thường nhúng vào PDF tiếng Việt
+    └── DejaVuSans-Bold.ttf              # Font Unicode đậm nhúng vào PDF tiếng Việt
 ```
 
-## 3. Nhật ký Prompting & Quyết định kỹ thuật (Prompting Log & Rationale)
+## 3. Luồng nghiệp vụ và các service khác
 
-- **Yêu cầu người dùng / Ý đồ nghiệp vụ:** Đưa **quyết định chất lượng dữ liệu** về phía máy (thống kê xác định, lặp lại được, kiểm chứng được) và chỉ dùng **AI** cho phần **diễn giải** và **khuyến nghị** — nơi máy không làm được. Ngoài ra, hệ thống phải **an toàn tài nguyên** khi suy luận AI, và **không bao giờ** gửi dữ liệu PII ra ngoài.
+1. `POST /api/v1/projects/:projectId/analysis` → `AnalysisService.runAnalysis`: đi qua semaphore `AnalysisConcurrencyGuard` (`ANALYSIS_MAX_CONCURRENCY`, mặc định `1`, trần `8`; hết chỗ trả `429`), chặn sớm nếu `dataset.columnIssues.length > 0` hoặc `rowCount > ANALYSIS_MAX_ROWS` (mặc định `50000` — trả `413` trước khi đọc MongoDB); quét bản ghi qua `RECORD_QUERY_PORT`; tự suy vai trò cột (`inferColumnRoles`), tính `inputFingerprint`, DQ-01..DQ-04, thống kê mô tả, mất cân bằng, chuỗi thời gian, biểu đồ, `suspicions` và `cellevidences` (tối đa 20 dòng/cột, đã che PII), ma trận tương quan + VIF; lưu `AnalysisRun` + `AnalysisResult`, tạo `AiJob` `corr-v1` (`pending`), đánh dấu kết quả cũ `is_stale`, phát realtime và thông báo.
+2. Hàng đợi AI `corr-v1`: `AiWorkerService` nhận job `pending` → `running` (lease 10 phút kèm heartbeat), kiểm tra `RESOURCE_GUARD_PORT`, gọi `AnalysisService.buildPromptForJob` (che PII, gắn khối few-shot từ `RagFewShotService`), gọi `LocalInferenceAdapter` (vLLM/Ollama), tách JSON (`extractJsonObject`) và nạp qua `AnalysisService.ingestAiResult` (`groundAiAssessment` đối chiếu chặt với ma trận tương quan & bảng VIF). Job cũ bị `retryJob` thay thế mang trạng thái `skipped` nên kết quả về trễ không bao giờ ghi đè job mới; lỗi tạm/JSON khi còn lượt trả về `pending` để thử lại, hết `AI_MAX_RETRIES` (mặc định `2`) đánh `failed` mã `AI_FAILED` và báo `ai_analysis_ready`.
+3. `POST /api/v1/projects/:projectId/summary` → `AnalysisReportService.createSummary`: lấy lần chạy `succeeded` mới nhất, xếp hạng vấn đề DQ-01..DQ-04 theo mức ảnh hưởng (`impact.util.ts`, dùng phân rã `outlierBreakdown` cho DQ-04), cắt theo `top_n` (`resolveTopN`: mặc định `50`, tối đa `100`; khi gửi qua `RunAnalysisSchema` mặc định `top_n = 10`), đính kèm `suspicions`, `config_used`, `evidence_refs`, `recommendations`, `ai_section`, lưu vào `projectsaves` và đánh dấu các bản lưu trước `is_stale = true`.
+4. `POST /api/v1/projects/:projectId/report` → `AnalysisReportService.requestReport`: tạo `ReportJob` `pending` (202) gắn với `ProjectSave` mới nhất. `ReportWorkerService` dựng PDF (`buildReportSections` + `buildReportPdfAsync` với `pdfkit`/font `DejaVuSans`, tối đa 500 dòng bằng chứng), tải lên `reports/${projectId}/${reportId}.pdf` trên Storage và đánh `succeeded`; job `running` hết lease 10 phút được nhận lại, đủ 3 lượt chuyển `failed` mã `REPORT_LEASE_EXPIRED`.
 
-- **Lập luận kỹ thuật & Quyết định:**
+Các service khác trong module:
+- [`ai-worker.service.ts`](./ai-worker.service.ts) (`AiWorkerService`): worker chạy nền (`AI_WORKER_ENABLED=true`, tắt khi `WORKER_MODE=api`, concurrency `1`) poll job `corr-v1`, duy trì lease/heartbeat, kiểm tra RAM qua `RESOURCE_GUARD_PORT`, gọi suy luận AI và nạp kết quả vào `AnalysisService.ingestAiResult`.
+- [`report-worker.service.ts`](./report-worker.service.ts) (`ReportWorkerService`): worker chạy nền (`REPORT_WORKER_ENABLED=true`, tắt khi `WORKER_MODE=api`) nhận `ReportJob` theo lease, dựng báo cáo PDF tiếng Việt bằng `pdfkit` + `DejaVuSans` và tải lên Storage.
+- [`rag-few-shot.service.ts`](./rag-few-shot.service.ts) (`RagFewShotService`): hiện thực `RAG_FEW_SHOT_PORT` (cơ chế T1) — sinh vector đặc trưng cục bộ (`embedText` theo `EMBEDDING_DIM`), truy vấn `fewshotexamples` theo workspace/ngôn ngữ/độ tin cậy/tuổi 180 ngày và xếp hạng cosine similarity cho prompt (`AI_RAG_ENABLED`).
+- [`analysis-notifier.service.ts`](./analysis-notifier.service.ts) (`AnalysisNotifierService`): gửi thông báo `analysis_completed`, `analysis_failed` (summary chỉ nêu mã lỗi) và `ai_analysis_ready` tới `AnalysisRun.started_by` qua `dispatchNotificationViaPorts`, tự nuốt mọi lỗi để không ảnh hưởng luồng phân tích.
 
-1. **Tách phần xác định khỏi phần diễn giải.** Thống kê DQ, tương quan, VIF là **xác định (deterministic)** — chạy lại cho kết quả giống hệt, kiểm chứng được, giải thích được. AI chỉ diễn giải, ví dụ: "cột `tuổi` thiếu 42% dữ liệu, đây là nguyên nhân chính". Tách hai tầng này tránh hiện tượng AI báo kết quả sai mà vẫn có vẻ đúng.
+## 4. Method của `AnalysisService` và `AnalysisReportService`
 
-2. **Cramér's V dạng thưa (GĐ8).** Ma trận liên hợp **đặc** với 2 cột phân loại 20 giá trị × 20 giá trị × 100.000 dòng tạo ma trận 4 triệu ô — vừa chậm vừa tốn bộ nhớ. Công thức Cramer's V chỉ cần `chi-square = sum((O-E)^2/E)` và `V = sqrt(chi2/(n*(min(r,c)-1)))`. `correlation.util.ts` duyệt một lần qua các cặp giá trị đã **nén** (đếm số lần xuất hiện), tính trực tiếp tổng mà không cần bảng. Kết quả **giống hệt** công thức gốc nhưng chỉ dùng O(distinct) bộ nhớ.
+### `AnalysisService` ([`analysis.service.ts`](./analysis.service.ts) — 6 method)
 
-3. **VIF có cảnh báo mất mẫu.** VIF chỉ dùng được trên các dòng có **đủ** dữ liệu cho tất cả các cột. Nếu chỉ 40% dòng đủ, kết quả không đáng tin. Mô-đun tính `commonNRate` và cảnh báo: ≥ 80% không cảnh báo; 50–80% "cần thận trọng"; < 50% cảnh báo nghiêm trọng. Ma trận kỳ dị (cột phụ thuộc tuyến tính) được đánh dấu `singular: true` và các cột liên quan `computable: false` kèm `reason`.
+| Method | Mô tả |
+|---|---|
+| `runAnalysis(projectId, dto, userId?)` | Chạy phân tích DQ/thống kê/tương quan/VIF đồng bộ dưới `AnalysisConcurrencyGuard`, lưu kết quả, tạo `AiJob` `corr-v1` bất đồng bộ và phát sự kiện/thông báo. |
+| `buildPromptForJob(jobId)` | Nạp kết quả hệ thống & bản ghi của `AiJob`, che mẫu PII theo vai trò cột, ghép khối RAG few-shot và dựng prompt `corr-v1`. |
+| `ingestAiResult(jobId, raw, modelId?, actor?)` | Bỏ qua nếu job đã `skipped`; kiểm chứng grounding chặt (`groundAiAssessment`), cập nhật `AiJob` + `AnalysisResult`, phát `ai.job.status`, ghi audit `AI_RESULT_INGESTED` (khi có `actor`) và báo `aiFinished`. |
+| `retryJob(jobId, actor?)` | Tạo `AiJob` `pending` mới (`attempt + 1`, không giới hạn số lần), chuyển job cũ sang `skipped` (`SUPERSEDED_BY_RETRY`) và ghi audit `AI_JOB_RETRIED` khi gọi qua HTTP. |
+| `getJob(jobId)` | Trả trạng thái hiện tại của `AiJob` (`status`, `attempt`, `modelId`, `promptVersion`, `error`, `heartbeatAt`, `leaseExpiresAt`). |
+| `getResult(projectId)` | Trả kết quả phân tích mới nhất của dự án (ẩn mảng `suspicions` nội bộ). |
 
-4. **Quy ước số học thống nhất (OPEN-10).** Mọi hệ số tương quan dùng **phương sai mẫu** (sample standard deviation), không phải phương sai tổng thể.
+### `AnalysisReportService` ([`analysis-report.service.ts`](./analysis-report.service.ts) — 5 method)
 
-5. **Vai trò cột dùng chung cho cả hai tầng (GĐ7).** `column-role.util.ts` phân loại cột thành `identifier | category | measure | text | datetime`. Cột `identifier` (giá trị gần như duy nhất) và cột `text` bị **loại** khỏi tương quan và VIF. Cột do người dùng chỉ định có `source: 'user'`; cột do hệ thống suy luận có `source: 'system'` + `uncertain: true` + `reason`. `run-analysis.handler.ts` và `build-prompt-for-job.handler.ts` **cùng** dùng logic này — cột bị loại khỏi phân tích toán học cũng bị loại khỏi prompt AI, tránh việc AI suy diễn về cột không liên quan.
+| Method | Mô tả |
+|---|---|
+| `createSummary(projectId)` | Tổng hợp và xếp hạng các vấn đề DQ từ lần chạy `succeeded` mới nhất, lưu `projectsaves` và đánh dấu các bản lưu cũ `is_stale = true`. |
+| `getSummary(projectId)` | Lấy bản Tổng kết (`projectsaves`) mới nhất của dự án kèm cờ `isStale`. |
+| `requestReport(projectId)` | Kiểm tra dự án đã có Tổng kết và tạo `ReportJob` `pending` để worker sinh PDF nền (trả `reportId`, `pollUrl`). |
+| `getReportFileMeta(projectId, reportId)` | Kiểm tra trạng thái `ReportJob` thuộc dự án; trả tiến độ/lỗi hoặc metadata tải về khi đã `succeeded`. |
+| `downloadReportFile(projectId, reportId)` | Xác nhận `ReportJob` đã `succeeded` và mở stream tải tệp PDF từ `STORAGE_PORT`. |
 
-6. **Dấu vân tay (fingerprint) phát hiện dữ liệu cũ (stale).** `FINGERPRINT_VERSION = 2` băm dấu vân tay của `dataset.id + file_checksum + row_count + columns[{key,name,data_type,is_pii}]`. Khi dataset hoặc cột **thay đổi**, kết quả cũ bị đánh dấu hết hạn thay vì hiển thị như còn hiệu lực. Cột tham chiếu bằng **khóa bất biến** `c{i}` chứ không phải tên — người dùng có thể đổi tên cột bất kỳ lúc nào.
+## 5. Route đầy đủ (10 route, 3 controller `@Controller()` bare)
 
-7. **Bảo vệ tài nguyên chống OOM.** `SystemResourceGuardAdapter` đọc `/proc/meminfo` + RSS tiến trình. Khi RAM còn < `AI_MIN_RAM_GB` (4 GB) hoặc RAM đã dùng > `AI_RAM_GUARD_PERCENT` (90%), worker **từ chối** job mới. Job bị từ chối **không bị mất** — nó ở lại hàng đợi và được thử lại ở vòng poll sau.
+Hệ thống tách 3 controller: [`analysis.controller.ts`](./analysis.controller.ts) (5 route), [`summary.controller.ts`](./summary.controller.ts) (2 route), [`report.controller.ts`](./report.controller.ts) (2 route).
 
-8. **Giới hạn số dòng đưa vào prompt.** `ANALYSIS_MAX_ROWS` (mặc định 100.000) và `run-analysis.handler.ts` **đơn giản hoá bản sao trung gian** để giảm đỉnh RAM.
-
-9. **Che PII trước khi gửi AI.** `pii-mask.util.ts` che giá trị của cột `is_pii` **trước** khi gửi sang mô hình. Dù mô hình chạy cục bộ, dữ liệu PII ở dạng rõ cũng không nên được gửi đi.
-
-10. **RAG few-shot động = AI học lại.** `rag-few-shot.util.ts` lọc theo `trust_score` và `max_age_days`, chuẩn hoá, `stripIdentifiers` (loại định danh cá nhân), chọn `top_k`. Đây là cơ chế học lại mà không cần huấn luyện lại mô hình.
-
-11. **Báo cáo PDF và bản tóm tắt dùng chung bảng nội dung.** `report-content.util.ts` dựng các mục báo cáo; `pdf-builder.util.ts` render PDF. `create-summary.handler.ts` tạo bản **Tóm tắt** dùng chung bảng nội dung với báo cáo — hai đầu ra không lệch nhau.
-
-- **Hiện vật đã tạo / đã sửa:**
-
-- `domain/dq.util.ts` — `isMissingCell`, `isMissingToken`, quy tắc DQ-01/02.
-- `domain/correlation.util.ts` — 4 loại hệ số, Cramer's V dạng thưa.
-- `domain/vif.util.ts` — VIF qua `ml-matrix`, `commonNRate`, cảnh báo mất mẫu.
-- `domain/column-role.util.ts` — 5 vai trò cột, nguồn `user` / `system`.
-- `domain/input-fingerprint.util.ts` — `FINGERPRINT_VERSION = 2`.
-- `domain/pii-mask.util.ts` — che PII trước khi gửi AI.
-- `domain/rag-few-shot.util.ts` — chọn ví dụ few-shot.
-- `infrastructure/ai/local-inference.adapter.ts` — Ollama / vLLM, `extractJsonObject`.
-- `infrastructure/ai/system-resource-guard.adapter.ts` — đọc `/proc/meminfo`.
-- `application/services/ai-worker.service.ts` — vòng đời job, lease, heartbeat, retry.
-
-## 4. Đặc tả giao tiếp kỹ thuật (Technical Contracts & API Specifications)
-
-### 4.1. Điểm cuối (Endpoints)
-
-| Phương thức | Đường dẫn | Chính sách | Mô tả |
+| Phương thức | Đường dẫn đầy đủ | Bảo vệ | Mô tả |
 |---|---|---|---|
-| `POST` | `/api/v1/projects/:projectId/analysis` | `Action.Execute` | Chạy phân tích |
-| `GET` | `/api/v1/projects/:projectId/analysis/result` | `Action.Read` | Kết quả gần nhất |
-| `GET` | `/api/v1/analysis/jobs/:jobId` | `Action.Read` | Trạng thái job AI |
-| `POST` | `/api/v1/analysis/jobs/:jobId/retry` | `Action.Execute` | Thử lại job |
-| `POST` | `/api/v1/analysis/jobs/:jobId/result` | Nội bộ | Nạp kết quả AI (worker) |
-| `POST` | `/api/v1/projects/:projectId/report` | `Action.Create` | Yêu cầu báo cáo PDF |
-| `GET` | `/api/v1/projects/:projectId/report/:reportId/file` | `Action.Read` | Tải báo cáo |
-| `POST` | `/api/v1/projects/:projectId/summary` | `Action.Create` | Tạo bản tóm tắt |
-| `GET` | `/api/v1/projects/:projectId/summary` | `Action.Read` | Đọc bản tóm tắt |
+| POST | `/api/v1/projects/:projectId/analysis` | JWT + `ProjectScopePolicyLoader` (`Execute`) | Chạy phân tích hệ thống đồng bộ + tạo `AiJob` `corr-v1` (201, ANALYSIS-02). |
+| GET | `/api/v1/projects/:projectId/analysis/result` | JWT + `ProjectScopePolicyLoader` (`Read`) | Xem kết quả DQ + tương quan + VIF + nhận xét AI, kèm `jobId`/`pollUrl` của job AI mới nhất, không trả `suspicions` thô (ANALYSIS-03). |
+| GET | `/api/v1/analyses/:analysisRunId/evidence-samples` | JWT + `AnalysisRunPolicyLoader` (`Read`) | Xem từng ô lỗi của một lần phân tích, lọc theo `findingId`/`kind`/`column`, phân trang con trỏ (`limit` 1–100); giá trị luôn đã che (ANALYSIS-04). |
+| GET | `/api/v1/analysis/jobs/:jobId` | JWT + `AnalysisJobPolicyLoader` (`Read`) | Xem trạng thái AI job `corr-v1` (AI-01). |
+| POST | `/api/v1/analysis/jobs/:jobId/retry` | JWT + `AnalysisJobPolicyLoader` (`Execute`) | Thử lại AI job, tạo job mới và đánh job cũ `skipped` (202, ghi audit `AI_JOB_RETRIED`). |
+| POST | `/api/v1/analysis/jobs/:jobId/result` | JWT + `AnalysisJobPolicyLoader` + `can(Manage, 'all')` | Nạp kết quả AI thủ công đã grounding: chỉ SYS-ADMIN, trả `404` khi `NODE_ENV=production`, ghi audit `AI_RESULT_INGESTED` (worker gọi thẳng `AnalysisService.ingestAiResult`). |
+| POST | `/api/v1/projects/:projectId/summary` | JWT + `ProjectScopePolicyLoader` (`Execute`) | Tạo Tổng kết từ kết quả phân tích mới nhất (201, SUMMARY-01). |
+| GET | `/api/v1/projects/:projectId/summary` | JWT + `ProjectScopePolicyLoader` (`Read`) | Xem Tổng kết mới nhất của dự án (SUMMARY-01). |
+| POST | `/api/v1/projects/:projectId/report` | JWT + `ProjectScopePolicyLoader` (`Execute`) | Yêu cầu sinh báo cáo PDF ở worker (202, REPORT-01). |
+| GET | `/api/v1/projects/:projectId/report/:reportId/file` | JWT + `ProjectScopePolicyLoader` (`Read`) | Trả `202` kèm trạng thái khi PDF chưa xong; stream tệp PDF và ghi audit `REPORT_FILE_DOWNLOADED` khi đã `succeeded`. |
 
-### 4.2. Giao diện / Provider được xuất ra ngoài
+## 6. Bất biến và cấm kỵ
 
-`src/backend/src/modules/analysis/index.ts` xuất hợp đồng công khai:
+- Chặn quá tải: giới hạn phân tích đồng bộ đồng thời `ANALYSIS_MAX_CONCURRENCY` (mặc định `1`, trần `8`, trả `429`), giới hạn số dòng `ANALYSIS_MAX_ROWS` (mặc định `50000`, trả `413` trước khi đọc MongoDB), rào RAM cho worker AI (`AI_MIN_RAM_GB` mặc định `4`, `AI_RAM_GUARD_PERCENT` mặc định `90`) và trần số ô tương quan `MAX_CORRELATION_CELLS` (`10000000`).
+- Gate lỗi tên cột: dataset còn `columnIssues` (`empty_name`, `whitespace_only`, `duplicate_name`) bị từ chối phân tích ngay đầu `runAnalysis`.
+- Controller không import `pdfkit`; tệp PDF chỉ sinh ở `ReportWorkerService` rồi tải lên `STORAGE_PORT`.
+- Không bao giờ ghi nội dung prompt hoặc phản hồi thô của AI ra log (chỉ log độ dài và thời gian chạy); mảng `suspicions` chỉ phục vụ Tổng kết/PDF, không trả ở `getResult` và không đưa vào prompt AI.
+- `inputFingerprint` (`FINGERPRINT_VERSION = 2`) băm theo khóa cột bất biến `c{i}`, metadata cột (`name`, `originalName`, `dataType`, `isPii`) và cấu hình chạy; lần chạy hoặc Tổng kết mới tự đánh dấu các bản cũ `is_stale = true`.
+- Thông báo qua `AnalysisNotifierService` → `dispatchNotificationViaPorts` không gửi email và tự nuốt mọi lỗi ngoại lệ để không bao giờ làm hỏng luồng phân tích; summary khi lỗi chỉ nêu mã lỗi.
+- Chiều vector embedding RAG phải thống nhất giữa runtime và script migration (OPEN-FB-02): nguồn sự thật duy nhất là `DEFAULT_EMBEDDING_DIM` (`64`) trong `shared/domain/utils/embedding-dim.util.ts` (dùng chung cho `env.validation.ts`, `RagFewShotService.embeddingDim()`, `embedText()` và script `db:migrate:scrub-few-shot`).
+- Module khác chỉ import qua [`index.ts`](./index.ts), không import sâu tệp nội bộ.
 
-| Tên xuất | Vai trò |
-|---|---|
-| `AnalysisModule` | Mô-đun Nest |
-| Thực thể `Analysis`, `Finding`, `CellEvidence` | Hợp đồng domain |
-| `ANALYSIS_REPOSITORY_PORT` | Cổng truy vấn kết quả |
-| `RAG_FEW_SHOT_PORT` | Cổng lấy ví dụ few-shot |
+## 7. Test liên quan
 
-> **Không có `AI_INFERENCE_PORT` hay `RESOURCE_GUARD_PORT` trong hợp đồng công khai.**
-> - `AI_INFERENCE_PORT` **không tồn tại**: adapter suy luận AI (`LocalInferenceAdapter`)
->   đọc cấu hình trực tiếp qua `ConfigService` (`AI_INFERENCE_BASE_URL`,
->   `AI_INFERENCE_API_KEY`) và được inject nội bộ trong `AnalysisModule`.
-> - `RESOURCE_GUARD_PORT` là cổng **nội bộ của mô-đun** (`application/ports/resource-guard.port.ts`),
->   được hiện thực bởi `SystemResourceGuardAdapter`. Không tái xuất ra ngoài `index.ts`.
-
-### 4.3. Sự kiện domain phát ra
-
-| Sự kiện | Khi nào | Mục đích |
-|---|---|---|
-| `analysis.completed` | Phân tích xong | Thông báo + realtime |
-| `analysis.failed` | Phân tích thất bại | Thông báo + realtime |
-| `ai.job.queued` | Job AI vào hàng đợi | Realtime |
-| `ai.job.status` | Job đổi trạng thái | Realtime tiến độ |
-| `ai.quality.updated` | Kết quả AI có nhận xét | Realtime |
-| `report.ready` | Báo cáo PDF xong | Thông báo |
-
-## 5. Ràng buộc & Tiêu chuẩn bất biến (Invariants & Security Rules)
-
-### 5.1. Bất biến nghiệp vụ
-
-- Kết quả phân tích **phải** kèm `input_fingerprint`; kết quả có fingerprint lệch với dataset hiện tại bị đánh dấu **cũ (stale)**.
-- Cột bị loại khỏi phân tích toán học **phải** bị loại khỏi prompt AI (cùng dùng `column-role.util.ts`).
-- Mọi báo cáo phân tích phải nêu rõ **bao nhiêu dòng thực sự được kiểm tra** (`checkedRows`, `excludedRows`, `method`, `reason`).
-- VIF không được báo cáo mà **không kèm** cảnh báo mất mẫu khi `commonNRate` < 80%.
-- Hệ số tương quan dùng **phương sai mẫu**, không dùng phương sai tổng thể.
-- Một cột boolean **không** được tính histogram số.
-- Giá trị null khi sắp xếp theo số / ngày **phải** nằm ở cuối danh sách.
-- Job AI **không** được nhận khi `SystemResourceGuardAdapter` báo RAM không đủ.
-- Job AI hết lease **phải** có thể được worker khác nhận lại — không để kẹt.
-- `ANALYSIS_MAX_ROWS` **phải** được tôn trọng khi dựng prompt.
-
-### 5.2. Xoá mềm (Soft Delete)
-
-- **Chuẩn:** `deleted_at: Date | null` — trường này **null** nghĩa là bản ghi đang hoạt động.
-- **Quy tắc truy vấn:** mọi truy vấn mặc định luôn lọc `deleted_at: null`. Repository nền (`shared/infrastructure/database/base-mongo.repository.ts`) áp dụng điều này tự động.
-- **Chơi index Partial Unique:** `partialFilterExpression: { deleted_at: null }` — cho phép tài khoản / tên / email đã xoá mềm được tạo lại.
-
-### 5.3. Bảo mật
-
-| Vấn đề | Cách xử lý |
-|---|---|
-| PII lộ khi suy luận AI | `pii-mask.util.ts` che giá trị cột `is_pii` trước khi gửi |
-| PII lộ qua RAG few-shot | `stripIdentifiers` loại định danh cá nhân khỏi ví dụ |
-| OOM khi suy luận | `SystemResourceGuardAdapter` + `ANALYSIS_MAX_ROWS` + đơn giản hoá bản sao |
-| Đọc kết quả của project khác | Policy loader kiểm tra instance `projectId` |
-| Tải báo cáo của người khác | Policy loader trên `projectId` |
-| Kết quả AI giả mạo | `ingest-ai-result.handler.ts` validate payload bằng schema |
-| Prompt injection từ dữ liệu | Chỉ đưa dữ liệu đã che PII vào prompt, định dạng rõ ràng |
-
-### 5.4. Phân quyền
-
-| Tuyến đường | Chính sách |
-|---|---|
-| `POST /projects/:projectId/analysis` | `Action.Execute` trên `Analysis` — PROJ-MEMBER trở lên |
-| `GET /projects/:projectId/analysis/result` | `Action.Read` |
-| `GET /analysis/jobs/:jobId` | `Action.Read` + policy loader kiểm tra job thuộc project của tôi |
-| `POST /analysis/jobs/:jobId/retry` | `Action.Execute` |
-| `POST /analysis/jobs/:jobId/result` | **Nội bộ** — chỉ worker, không phải route công khai cho client |
-| `POST /projects/:projectId/report` | `Action.Create` |
-| `GET /projects/:projectId/report/:reportId/file` | `Action.Read` + kiểm tra báo cáo thuộc project |
-| `POST /projects/:projectId/summary` | `Action.Create` |
-| `GET /projects/:projectId/summary` | `Action.Read` |
-
-## 6. Lịch sử thay đổi (Change Log & Version History)
-
-### 2026-11-21
-- **v1.1.0** / 2026-11-21 / Viết lại README mô-đun đầy đủ theo chuẩn 6 phần / Yêu cầu tái đọc / Tài liệu mẫu chuẩn
-
-### 2026-11-XX
-- **v1.4.0** / 2026-11-XX / Bổ sung `local-inference.adapter.ts` (Ollama / vLLM) và `system-resource-guard.adapter.ts` / Chuyển sang AI cục bộ, không gọi API bên ngoài; chống OOM / `modules/analysis`
-- **v1.3.0** / 2026-11-XX / Bổ sung `column-role.util.ts` và nối vào cả `run-analysis` và `build-prompt-for-job` (GĐ7) / Loại cột không liên quan khỏi cả phân tích toán học và prompt / `modules/analysis`
-- **v1.2.0** / 2026-11-XX / Cramer's V dạng thưa (GĐ8) + quy ước số học OPEN-10 / Giảm bộ nhớ, chuẩn hoá phương sai mẫu / `modules/analysis`
-- **v1.1.0** / 2026-11-XX / Bổ sung `input-fingerprint.util.ts` (`FINGERPRINT_VERSION = 2`) / Phát hiện kết quả cũ (stale) / `modules/analysis`
-- **v1.0.0** / 2026-11-XX / Bổ sung VIF + cảnh báo mất mẫu + `ANALYSIS_MAX_ROWS` và đơn giản hoá bản sao (GĐ0) / Bảo vệ tài nguyên / `modules/analysis`
-- **v0.9.0** / 2026-11-XX / Bổ sung `rag-few-shot.util.ts` và cổng RAG / Vòng lặp Human-in-the-Loop / `modules/analysis`, `modules/feedback`
-- **v0.8.0** / 2026-11-XX / Bổ sung `report-content.util.ts` + `pdf-builder.util.ts` và report worker / Báo cáo PDF, bản tóm tắt dùng chung nội dung / `modules/analysis`
-- **v0.1.0** / 2026-11-XX / Tạo mô-đun, tách `analysis-config` thành command riêng / Bỏ endpoint `/analysis/config`, cấu hình chuyển vào body / `modules/analysis`
-
-- **Định dạng:** `[Phiên bản] / [Ngày] / [Thay đổi gì] / [Lý do] / [Ảnh hưởng đến đâu]`
+[`corr-vif-ai.spec.ts`](./corr-vif-ai.spec.ts), `test/unit/analysis/` (`analysis-k6-notifications.spec.ts`, `embedding-dim-consistency.spec.ts`), `test/e2e/analysis-report-summary.e2e-spec.ts`, `test/k6/analysis-latency.js`.

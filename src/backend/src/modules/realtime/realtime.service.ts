@@ -20,8 +20,8 @@ import { Inject } from '@nestjs/common';
  * - Không bao giờ làm hỏng luồng nghiệp vụ chính: emit luôn try/catch.
  * - Tôn trọng SOCKET_ENABLED=false (chế độ suy giảm theo Phần 9 v4 §3.2).
  *
- * Lưu ý Clean Architecture: tầng này KHÔNG import `socket.io`.
- * Driver nằm ở `infrastructure/websocket/socket-io-realtime.transport.ts`.
+ * Lưu ý Clean Architecture: service này KHÔNG import `socket.io`.
+ * Driver nằm ở `socket-io-realtime.transport.ts`.
  */
 @Injectable()
 export class RealtimeService implements RealtimePort {

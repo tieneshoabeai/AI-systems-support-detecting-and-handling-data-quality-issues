@@ -7,7 +7,7 @@
 Đây là danh sách câu hỏi, không tự thêm quyết định nghiệp vụ. Không cần chờ tất cả câu trả lời để viết các unit test độc lập còn lại.
 
 - **OPEN-01 — Role khi đăng ký:** admin được cấp bằng cơ chế nào? Quyết định cũ đang hoãn. Không chốt pass cho tự đăng ký admin chỉ vì DTO hiện chấp nhận.
-- **OPEN-02 — Hạn refresh:** giữ mốc hết hạn gốc hay gia hạn trượt? RefreshAccessTokenHandler comment nói giữ hạn nhưng code dùng now + TTL. Cả hai đều có thể là chính sách, phải chốt trước assertion.
+- **OPEN-02 — Hạn refresh:** giữ mốc hết hạn gốc hay gia hạn trượt? AuthService.refreshAccessToken comment nói giữ hạn nhưng code dùng now + TTL. Cả hai đều có thể là chính sách, phải chốt trước assertion.
 - **OPEN-03 — Rename payload lặp key:** từ chối hay tên cuối thắng? Đồng thời có cho đổi tên cột vốn hợp lệ hay chỉ sửa cột lỗi?
 - **OPEN-04 — Cột có tên trùng:** output trả key/name/value hay object keyed by name? Phải giữ mọi cột, không làm mất ô khi tên trùng.
 - **OPEN-05 — Ngày/CSV:** timezone, locale, delimiter/encoding, dòng lệch header, trailing blank row, ngày mơ hồ và số dòng vật lý khi ô xuống dòng. Không tự chuẩn hóa dữ liệu theo suy đoán.

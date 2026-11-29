@@ -74,18 +74,21 @@ export function loadSourceFiles(): SourceFile[] {
 
 // ── Phân loại tầng & module ─────────────────────────────────────────────────
 
+/**
+ * Module phẳng (ADR-0003): tầng suy ra từ **hậu tố tên file**, không từ thư mục.
+ * File không khớp (`*.module.ts`, `index.ts`, `*.controller.ts`…) là `module-root`.
+ */
+const LAYER_BY_SUFFIX: ReadonlyArray<readonly [RegExp, Layer]> = [
+  [/\.(types|util)\.ts$/, 'domain'],
+  [/\.(service|loader|subscriber|utils)\.ts$/, 'application'],
+  // `*-email.mapper.ts` là hàm dựng nội dung email, không phải mapper của DB.
+  [/(?<!-email\.mapper)(?<=\.(repository|schema|mapper|adapter|strategy))\.ts$/, 'infrastructure'],
+];
+
 export function layerOf(relFromSrc: string): Layer {
   const p = relFromSrc.split(path.sep).join('/');
   if (p.startsWith('modules/')) {
-    const parts = p.split('/');
-    // modules/<name>/<layer>/...
-    if (parts.length >= 3) {
-      const layer = parts[2];
-      if (layer === 'domain') return 'domain';
-      if (layer === 'application') return 'application';
-      if (layer === 'infrastructure') return 'infrastructure';
-    }
-    return 'module-root';
+    return LAYER_BY_SUFFIX.find(([re]) => re.test(p))?.[1] ?? 'module-root';
   }
   if (p.startsWith('shared/')) return 'shared';
   if (!p.includes('/')) return 'app-root';

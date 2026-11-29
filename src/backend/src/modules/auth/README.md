@@ -1,198 +1,93 @@
-# `auth` — Template: Hexagonal
-- Vì sao Hexagonal: OAuth/session rotation + 7 token + 4 adapter + revocation
-- Bất biến chính: token/session/OAuth + thu tu sessions/me truoc :id, giu 6 adapter + jwt.strategy + 2 service (admin-bootstrap, security-alert) (§12)
-- Cấm: gộp entity/port/handler; đổi thứ tự guard/route; đổi hằng số quota/limit.
+# Module `auth` — Xác Thực Và Phiên Đăng Nhập
 
----
-# MÔ-ĐUN `auth` — Xác thực & Phiên đăng nhập
+Cơ chế đăng nhập duy nhất của toàn hệ thống. Sở hữu luồng đăng ký, đăng nhập, làm mới token, đăng xuất, quên/đặt lại/đổi mật khẩu, Google OAuth và quản lý phiên. Không sở hữu collection riêng — mọi thao tác người dùng và phiên đều ủy quyền sang module `users` qua hai cổng `AUTH_USER_LOOKUP_PORT` và `AUTH_SESSION_PORT`. Template: Simple, 16 tệp `.ts`.
 
-> **Đặc tả mô-đun & Tài liệu kỹ thuật**
+## 1. Vị trí và vai trò
 
-## 1. Thông tin phiên bản
+- Đường dẫn: `src/backend/src/modules/auth/`
+- Template: Simple (phẳng/service-based, 16 tệp `.ts`).
+- Sở hữu: không sở hữu collection riêng (`users` và `usersessions` thuộc module `users`).
+- Cung cấp: `JwtStrategy` và `PassportModule` (qua `AuthModule`); `AuthService`, `SecurityAlertService`, 6 token port (`AUTH_USER_LOOKUP_PORT`, `AUTH_SESSION_PORT`, `AUTH_TOKEN_ISSUER_PORT`, `AUTH_SESSION_POLICY_PORT`, `PASSWORD_HASHER_PORT`, `GOOGLE_OAUTH_PORT`), `PASSWORD_MIN_LENGTH` / `PASSWORD_MAX_LENGTH` / `isPasswordLengthValid`, `AUTH_EVENTS` (qua [`index.ts`](./index.ts)).
+- Phụ thuộc: `users` (`UsersModule`, `USER_REPOSITORY_PORT`, `canUserLogin`, `User`, `UserSession`), `shared` (`JwtAuthGuard`, `@Public()`, `@CurrentUser()`, `ZodValidationPipe`, `EmailSchema`/`PasswordSchema`, `EMAIL_SENDER_PORT`, mẫu email OTP & cảnh báo bảo mật, `computeSha256Buffer`, `detectDeviceName`, `parseDurationMs`, lỗi chuẩn). Không phụ thuộc `workspaces` hay `projects`.
+- Được dùng bởi: không có module nghiệp vụ nào trong `src/modules/` import từ `../auth`; `AppModule` nạp `AuthModule` để kích hoạt `JwtStrategy` cho `JwtAuthGuard` toàn hệ thống và chạy `AdminBootstrapService` lúc khởi động.
 
-- **Phiên bản hiện tại:** v1.1.0
-- **Cập nhật lần cuối:** 2026-11-21
-- **Đường dẫn mô-đun:** `src/backend/src/modules/auth` (35 tệp TypeScript)
-- **Tầng kiến trúc:** Clean Architecture 4 tầng (`domain` → `application` → `infrastructure` → `presentation`)
-- **Quy tắc tầng:** CA1–CA14 — xem [`../README.md`](../README.md)
-
-## 2. Mục đích & Phạm vi nghiệp vụ
-
-Mô-đun xử lý toàn bộ **vòng đời xác thực**: đăng ký, đăng nhập, làm mới token, đăng xuất, quên mật khẩu, Google OAuth 2.0 và quản lý phiên.
-
-Mô-đun này **không sở hữu** danh tính người dùng — nó gọi vào mô-đun `users` qua `AUTH_USER_LOOKUP_PORT` / `AUTH_SESSION_PORT` để tạo phiên và kiểm tra tài khoản.
-
-### 2.1. Tính năng thuộc phạm vi
-
-| Chức năng | Nội dung |
-|---|---|
-| Đăng ký | Tạo tài khoản `analyst` (client không chọn được vai trò) |
-| Đăng nhập | Email + mật khẩu, phát hành access + refresh token |
-| Làm mới token | Đổi refresh token lấy access token mới |
-| Đăng xuất | Thu hồi phiên hiện tại |
-| Quên / đặt lại mật khẩu | Gửi email + token đặt lại |
-| Đổi mật khẩu | Xác thực mật khẩu cũ, thu hồi các phiên khác |
-| Google OAuth 2.0 | Đăng nhập / liên kết tài khoản qua Google (PKCE + state) |
-| Quản lý phiên | Xem danh sách phiên, thu hồi theo id |
-| Khởi tạo admin | Tạo **một** tài khoản admin lần đầu từ biến môi trường (OPEN-01) |
-| Cảnh báo bảo mật | Gửi cảnh báo khi đăng nhập lạ |
-
-### 2.2. Cấu trúc thư mục
+## 2. Cây thư mục đầy đủ (16 tệp `.ts`)
 
 ```text
 auth/
-|-- domain/
-|   |-- events/auth-events.ts
-|   |-- ports/
-|   |   |-- auth-session.port.ts     # AUTH_USER_LOOKUP_PORT, PASSWORD_HASHER_PORT, AUTH_SESSION_PORT
-|   |   `-- google-oauth.port.ts     # GOOGLE_OAUTH_PORT
-|   `-- value-objects/
-|       |-- password-policy.vo.ts    # độ dài mật khẩu
-|       `-- auth-policy.vo.ts        # TTL token, trạng thái tài khoản
-|-- application/
-|   |-- commands/                    # 9 command handler
-|   |-- queries/                     # 2 query handler
-|   |-- admin-bootstrap.service.ts   # OPEN-01
-|   |-- security-alert.service.ts
-|   |-- auth.types.ts
-|   `-- auth.utils.ts
-|-- infrastructure/
-|   |-- auth/jwt.strategy.ts         # PassportStrategy
-|   `-- security/
-|       |-- bcrypt-hasher.adapter.ts
-|       |-- env-auth-session-policy.adapter.ts
-|       |-- google-oauth.adapter.ts
-|       |-- jwt-issuer.adapter.ts
-|       |-- users-auth-lookup.adapter.ts
-|       `-- users-auth-session.adapter.ts
-`-- presentation/
-    |-- controllers/auth.controller.ts
-    |-- dtos/                        # 4 DTO
-    `-- google-redirect.util.ts
+├── auth.controller.ts                 # @Controller('auth'), 13 route + Zod schema (Register/Login/Refresh/Password)
+├── auth-swagger.responses.ts          # Helper ApiAuthSuccess, ApiAuthError và dữ liệu ví dụ OpenAPI
+├── google-redirect.util.ts            # normalizeFrontendOrigin, buildFrontendRedirectUrl (token trong fragment #)
+├── auth.service.ts                    # AuthService: 12 method xác thực, mật khẩu, Google OAuth, phiên đăng nhập
+├── security-alert.service.ts          # SecurityAlertService: gửi email cảnh báo bảo mật bắt buộc (nuốt lỗi SMTP)
+├── admin-bootstrap.service.ts         # AdminBootstrapService: tạo admin từ ADMIN_EMAIL/ADMIN_PASSWORD (idempotent)
+├── jwt.strategy.ts                    # PassportStrategy('jwt'): xác thực Bearer token + kiểm tra canUserLogin
+├── bcrypt-hasher.adapter.ts           # Hiện thực PASSWORD_HASHER_PORT (bcrypt, SALT_ROUNDS mặc định 12)
+├── env-auth-session-policy.adapter.ts # Hiện thực AUTH_SESSION_POLICY_PORT (đọc TTL 7d / 30d từ biến môi trường)
+├── google-oauth.adapter.ts            # Hiện thực GOOGLE_OAUTH_PORT (Authorization Code + state, verify RS256 JWKS)
+├── jwt-issuer.adapter.ts              # Hiện thực AUTH_TOKEN_ISSUER_PORT (sign/verify JWT access token)
+├── users-auth-lookup.adapter.ts       # Hiện thực AUTH_USER_LOOKUP_PORT qua USER_REPOSITORY_PORT
+├── users-auth-session.adapter.ts      # Hiện thực AUTH_SESSION_PORT qua USER_REPOSITORY_PORT
+├── auth.types.ts                      # Hằng TTL/mật khẩu, AUTH_EVENTS, 6 token port và kiểu dữ liệu vào/ra
+├── auth.module.ts                     # Khai báo PassportModule, JwtModule, AuthController, service và 6 adapter
+└── index.ts                           # Public contract của module
 ```
 
-## 3. Nhật ký Prompting & Quyết định kỹ thuật
+## 3. Mô hình nghiệp vụ, cổng và thành phần phụ trợ ([`auth.types.ts`](./auth.types.ts), [`jwt.strategy.ts`](./jwt.strategy.ts), [`google-oauth.adapter.ts`](./google-oauth.adapter.ts), [`admin-bootstrap.service.ts`](./admin-bootstrap.service.ts), [`security-alert.service.ts`](./security-alert.service.ts))
 
-- **Yêu cầu người dùng / Ý đồ nghiệp vụ:** Làm `auth` là **cổng xác thực duy nhất** của hệ thống, bảo đảm mọi đường đăng nhập (cục bộ, refresh, Google OAuth) đều phát ra cùng một dạng **cặp access token + refresh token**, và mọi tra cứu đều quy về một nguồn sự thật duy nhất là collection `user_sessions`.
+- Chính sách mật khẩu & phiên: `PASSWORD_MIN_LENGTH` (8), `PASSWORD_MAX_LENGTH` (100), `DEFAULT_SALT_ROUNDS` (12). Access token là JWT ngắn hạn (`ACCESS_TOKEN_TTL_SECONDS = 900`, `JWT_ACCESS_EXPIRATION` mặc định `15m`). Refresh token là chuỗi ngẫu nhiên `REFRESH_TOKEN_BYTES` (40 byte hex, không phải JWT), lưu hash SHA-256; hạn phiên do `EnvAuthSessionPolicyAdapter` đọc từ `JWT_REFRESH_EXPIRATION` (mặc định 7 ngày — `REFRESH_TOKEN_TTL_MS`) hoặc `JWT_REFRESH_REMEMBER_EXPIRATION` (mặc định 30 ngày — `REMEMBER_ME_REFRESH_TOKEN_TTL_MS` khi `remember_me`).
+- Sự kiện & cảnh báo bảo mật: `AUTH_EVENTS` (`auth.logged_in`, `auth.logged_out`, `auth.refreshed`, `auth.password_reset_requested`). `SecurityAlertService.send(email, alertTitle, detail)` gửi email bắt buộc qua `EMAIL_SENDER_PORT` (bất kể công tắc `notifications_enabled`, không làm hỏng luồng chính khi lỗi SMTP) khi đổi mật khẩu, đặt lại mật khẩu hoặc phát hiện tái sử dụng refresh token.
+- Khởi tạo quản trị viên: `AdminBootstrapService` (`OnModuleInit`) đọc `ADMIN_EMAIL` + `ADMIN_PASSWORD`, gọi `bootstrap()` để tạo tài khoản `admin` một lần nếu chưa tồn tại (idempotent, không ghi đè mật khẩu cũ).
+- Chiến lược JWT & adapter:
+  - `JwtStrategy`: trích Bearer token, xác minh bằng `JWT_ACCESS_SECRET`, tra cứu `USER_REPOSITORY_PORT.findById` và kiểm tra `canUserLogin(user.status, user.deletedAt)` trên mỗi request.
+  - `UsersAuthLookupAdapter` & `UsersAuthSessionAdapter`: chuyển đổi entity `User` / `UserSession` sang `AuthUserLookup` / `AuthSessionRecord`.
+  - `GoogleOAuthAdapter` (`GOOGLE_OAUTH_PORT`): luồng OAuth 2.0 Authorization Code + `state` chống CSRF (`isConfigured`, `buildAuthorizationUrl`, `exchangeCode`), xác minh chữ ký RS256 của `id_token` bằng JWKS Google (fallback `userinfo`); thiếu bất kỳ biến nào trong `GOOGLE_CLIENT_ID`/`GOOGLE_CLIENT_SECRET`/`GOOGLE_REDIRECT_URI` sẽ ném lỗi 501 (`DEPENDENCY_UNAVAILABLE`). [`google-redirect.util.ts`](./google-redirect.util.ts) chuẩn hóa origin `APP_URL` và gắn token/mã lỗi vào fragment `#` (chống open redirect, không lộ token vào access log).
 
-- **Lập luận kỹ thuật & Quyết định:**
+## 4. Method của `AuthService` ([`auth.service.ts`](./auth.service.ts) — 12 method)
 
-1. **Refresh token KHÔNG phải JWT.** Nó là chuỗi ngẫu nhiên 40 byte, chỉ lưu hash SHA-256. Nhờ vậy hạn thực tế của phiên nằm ở `user_sessions.expires_at` — **nguồn sự thật**, không phải `exp` của JWT. Một JWT refresh có `exp` sẽ không bị thu hồi được ngay khi admin thu hồi phiên.
+| Method | Mô tả |
+|---|---|
+| `register(dto)` | Đăng ký tài khoản mới (chuẩn hóa email, kiểm tra trùng `ConflictError`, băm mật khẩu, ép `role = 'analyst'`). |
+| `login(dto, ipAddress?, userAgent?)` | Xác minh email/mật khẩu, chặn tài khoản `blocked`, tạo phiên + refresh token 40 byte (lưu SHA-256) và ký JWT access token. |
+| `loginWithGoogle(code, state, expectedState, ipAddress?, userAgent?, rememberMe?)` | Đổi mã OAuth, bắt buộc `emailVerified === true`, đăng nhập theo `googleId` hoặc tự động liên kết email sẵn có / tạo tài khoản mới (`analyst`), chặn `blocked` (`ForbiddenError`). |
+| `buildAuthorizationUrl(state)` | Dựng URL chuyển hướng tới trang xác thực Google kèm `state` chống CSRF. |
+| `refreshAccessToken(rawRefreshToken)` | Kiểm tra `expiresAt` và trạng thái tài khoản, xoay vòng phiên theo gia hạn trượt; nếu phát hiện tái sử dụng token đã thu hồi thì thu hồi toàn bộ phiên của user và gửi cảnh báo bảo mật (`TokenInvalidError`). |
+| `logout(sessionId?)` | Thu hồi phiên đăng nhập hiện hành theo `sessionId`. |
+| `forgotPassword(emailRaw)` | Luôn trả thông điệp trung lập; giới hạn tối đa 5 lần gửi OTP/giờ/tài khoản (`RateLimitExceededError`), sinh OTP 6 chữ số (hash SHA-256, TTL 10 phút) và gửi email. |
+| `resetPassword(emailRaw, otp, newPassword)` | Kiểm tra OTP (hết hạn 10 phút, khóa và xóa OTP khi nhập sai đủ 3 lần), cập nhật mật khẩu, thu hồi toàn bộ phiên và gửi cảnh báo bảo mật. |
+| `changePassword(userId, currentSessionId, currentPassword, newPassword, confirmPassword)` | Xác minh mật khẩu hiện tại, chặn trùng mật khẩu cũ, đặt mật khẩu mới, thu hồi các phiên khác nhưng giữ phiên hiện tại và gửi cảnh báo bảo mật. |
+| `getSessions(userId)` | Liệt kê các phiên đăng nhập đang hoạt động của người dùng. |
+| `getSessionById(userId, sessionId)` | Chi tiết một phiên đăng nhập của chính người dùng (sai chủ sở hữu hoặc không tồn tại đều trả `NotFoundError` 404). |
+| `revokeSession(userId, sessionId)` | Thu hồi từ xa một phiên thuộc đúng `userId`. |
 
-2. **Không có endpoint tự phong admin.** `POST /auth/register` chỉ tạo tài khoản `analyst` và **không nhận** `role`. Admin được tạo qua biến môi trường `ADMIN_EMAIL` / `ADMIN_PASSWORD` bởi `AdminBootstrapService` (idempotent, không ghi đè mật khẩu đã đặt). Nếu admin tạo được qua API công khai thì bất kỳ ai cũng tự phong mình làm admin.
+## 5. Route đầy đủ ([`auth.controller.ts`](./auth.controller.ts) — 13 route)
 
-3. **Dùng bcrypt 12 vòng + `select: false`.** `passwordHash` không bao giờ được MongoDB trả về nếu không yêu cầu `select('+passwordHash')` tường minh. Giảm thiết kế chuẩn bị đọc nhầm.
-
-4. **Google OAuth dùng PKCE + state + xác thực `id_token`.** `state` chống CSRF, PKCE chống đánh cắp code, `id_token` được xác thực bằng khóa công khai của Google chứ không tin payload chưa xác thực. `google_id` lưu `sub` để liên kết tài khoản.
-
-5. **Thu hồi phiên khi đổi mật khẩu.** Đổi mật khẩu phải thu hồi **toàn bộ** phiên, không chỉ phiên hiện tại.
-
-6. **Chống spam quên mật khẩu.** Bộ đếm `password_reset_attempts` + `_sent_count` + `_sent_window_start`, tất cả `select: false`. Hai trường `remember_me` và `rememberMe` trong DTO đăng nhập thực chất là một — `remember_me` là chuẩn duy nhất, `rememberMe` chỉ là alias deprecated giữ tương thích ngược với client cũ; sau `transform` logic chuẩn chỉ đọc `remember_me`.
-
-- **Hiện vật đã tạo / đã sửa:**
-
-- `domain/value-objects/password-policy.vo.ts` — `PASSWORD_MIN_LENGTH` (8), `PASSWORD_MAX_LENGTH` (100), `assertPasswordLength`.
-- `domain/value-objects/auth-policy.vo.ts` — `ACCESS_TOKEN_TTL_SECONDS` (900), `REFRESH_TOKEN_TTL_MS` (7 ngày), `REMEMBER_ME_REFRESH_TOKEN_TTL_MS` (30 ngày), `REFRESH_TOKEN_BYTES` (40).
-- `application/admin-bootstrap.service.ts` — `OnModuleInit`, idempotent, không ghi đè mật khẩu.
-- `infrastructure/security/bcrypt-hasher.adapter.ts` — `PASSWORD_HASHER_PORT`, 12 vòng.
-- `infrastructure/security/google-oauth.adapter.ts` — `GOOGLE_OAUTH_PORT`, PKCE + state, xác thực `id_token`.
-- `presentation/controllers/auth.controller.ts` — 13 route, 9 route `@Public()`.
-
-## 4. Đặc tả giao tiếp kỹ thuật
-
-### 4.1. Điểm cuối (Endpoints)
-
-| Phương thức | Đường dẫn | Chính sách | Mô tả |
+| Phương thức | Đường dẫn đầy đủ | Bảo vệ | Mô tả |
 |---|---|---|---|
-| `POST` | `/api/v1/auth/register` | `@Public()` | Đăng ký (chỉ tạo `analyst`) |
-| `POST` | `/api/v1/auth/login` | `@Public()` | Đăng nhập email + mật khẩu |
-| `POST` | `/api/v1/auth/refresh` | `@Public()` | Làm mới access token |
-| `POST` | `/api/v1/auth/logout` | Đăng nhập | Đăng xuất, thu hồi phiên |
-| `POST` | `/api/v1/auth/forgot-password` | `@Public()` | Quên mật khẩu |
-| `POST` | `/api/v1/auth/reset-password` | `@Public()` | Đặt lại mật khẩu bằng token |
-| `POST` | `/api/v1/auth/change-password` | Đăng nhập | Đổi mật khẩu (thu hồi phiên khác) |
-| `GET` | `/api/v1/auth/google` | `@Public()` | Bắt đầu luồng Google OAuth |
-| `GET` | `/api/v1/auth/google/callback` | `@Public()` | Callback OAuth |
-| `GET` | `/api/v1/auth/sessions` | Đăng nhập | Danh sách phiên của tôi |
-| `GET` | `/api/v1/auth/sessions/me` | Đăng nhập | Phiên hiện tại |
-| `GET` | `/api/v1/auth/sessions/:id` | Đăng nhập | Chi tiết phiên |
-| `DELETE` | `/api/v1/auth/sessions/:id` | Đăng nhập | Thu hồi phiên |
+| POST | `/api/v1/auth/register` | `@Public()` + throttle 100/giờ | Đăng ký analyst mới (F1.1). |
+| POST | `/api/v1/auth/login` | `@Public()` + throttle 100/giờ | Đăng nhập, hỗ trợ `remember_me` và bí danh cũ `rememberMe` (F1.2). |
+| POST | `/api/v1/auth/refresh` | `@Public()` + throttle 100/giờ | Gia hạn access token và xoay vòng refresh token (F1.3). |
+| POST | `/api/v1/auth/forgot-password` | `@Public()` + throttle 500/giờ | Gửi OTP 6 chữ số, TTL 10 phút (AUTH-05). |
+| POST | `/api/v1/auth/reset-password` | `@Public()` + throttle 100/giờ | Đặt lại mật khẩu bằng OTP, thu hồi mọi phiên (AUTH-06). |
+| POST | `/api/v1/auth/change-password` | JWT + throttle 500/giờ | Đổi mật khẩu, giữ phiên hiện tại (AUTH-07). |
+| GET | `/api/v1/auth/google` | `@Public()` | Đặt cookie `google_oauth_state` (và `google_oauth_format` nếu có), chuyển hướng 302 tới Google; thiếu cấu hình trả 501 (AUTH-03). |
+| GET | `/api/v1/auth/google/callback` | `@Public()` | Đối chiếu và xóa cookie `google_oauth_state`, trả JSON envelope (mặc định) hoặc redirect về `APP_URL` kèm fragment `#` (AUTH-03). |
+| POST | `/api/v1/auth/logout` | JWT | Thu hồi phiên hiện hành (F1.4). |
+| GET | `/api/v1/auth/sessions` | JWT | Danh sách phiên đang hoạt động (F1.8). |
+| GET | `/api/v1/auth/sessions/me` | JWT | Chi tiết phiên hiện tại (lấy `sessionId` từ JWT). **Khai báo trước `sessions/:id` để không bị nuốt route.** |
+| GET | `/api/v1/auth/sessions/:id` | JWT | Chi tiết một phiên của chính người dùng. |
+| DELETE | `/api/v1/auth/sessions/:id` | JWT | Thu hồi phiên đăng nhập từ xa (F1.10). |
 
-> **Thứ tự khai báo route bắt buộc:** `GET /sessions/me` phải khai báo **TRƯỚC** `GET /sessions/:id`. Nếu không, NestJS sẽ khớp chuỗi `"me"` vào `:id` và trả về 404.
+## 6. Bất biến và cấm kỵ
 
-### 4.2. Giao diện / Provider được xuất ra ngoài
+- Refresh token là chuỗi ngẫu nhiên 40 byte, chỉ lưu SHA-256 trong `usersessions`; nguồn hết hạn thật là `usersessions.expires_at`. Tái sử dụng refresh token đã thu hồi sẽ thu hồi toàn bộ phiên của tài khoản đó.
+- `password_hash` và các trường `password_reset_*` đặt `select: false` ở `user.schema.ts` (module `users`); `auth` không bao giờ trả `passwordHash` hay mã OTP qua API.
+- Không có endpoint tự phong `admin`: `RegisterSchema` dùng `.strict()` từ chối trường lạ (như `role`), `admin` chỉ sinh từ `AdminBootstrapService`.
+- `remember_me` là tên trường chuẩn; `rememberMe` chỉ giữ để tương thích ngược (gửi đồng thời cả hai với giá trị khác nhau trả `400 VALIDATION_ERROR`).
+- Đổi mật khẩu giữ phiên hiện tại và thu hồi các phiên khác; đặt lại mật khẩu bằng OTP thu hồi toàn bộ phiên.
+- Tài khoản `blocked` hoặc đã xóa mềm bị chặn ở cả bước đăng nhập, làm mới token và xác thực mỗi request JWT (`JwtStrategy`).
+- Module khác chỉ import qua [`index.ts`](./index.ts), không import sâu tệp nội bộ.
 
-`src/backend/src/modules/auth/index.ts` xuất hợp đồng công khai:
+## 7. Test liên quan
 
-| Tên xuất | Vai trò |
-|---|---|
-| `AuthModule` | Mô-đun Nest |
-| `AUTH_USER_LOOKUP_PORT` | Cổng tra cứu tài khoản (dùng cho adapter) |
-| `PASSWORD_HASHER_PORT` | Cổng băm mật khẩu |
-| `AUTH_SESSION_PORT` | Cổng quản lý phiên |
-| `GOOGLE_OAUTH_PORT` | Cổng giao tiếp Google |
-
-### 4.3. Sự kiện domain phát ra
-
-| Sự kiện | Khi nào | Mục đích |
-|---|---|---|
-| `AUTH_LOGIN_SUCCESS` | Đăng nhập thành công | Cảnh báo bảo mật + audit log |
-| `AUTH_LOGIN_FAILED` | Đăng nhập thất bại | Chống brute-force + audit log |
-| `AUTH_PASSWORD_CHANGED` | Đổi mật khẩu | Thông báo + thu hồi phiên |
-| `AUTH_PASSWORD_RESET_REQUESTED` | Quên mật khẩu | Gửi email + audit log |
-| `AUTH_PASSWORD_RESET_COMPLETED` | Đặt lại thành công | Audit log + thu hồi phiên |
-
-## 5. Ràng buộc & Tiêu chuẩn bất biến
-
-### 5.1. Bất biến nghiệp vụ
-
-- `POST /auth/register` **luôn** tạo tài khoản `analyst` — không bao giờ tin `role` từ client.
-- Admin được tạo **chỉ** qua biến môi trường, tối đa **một** tài khoản, và không ghi đè mật khẩu đã đặt.
-- Độ dài mật khẩu: 8 ≤ độ dài ≤ 100.
-- Đổi mật khẩu phải thu hồi **toàn bộ** phiên của user.
-- Đặt lại mật khẩu phải thu hồi **toàn bộ** phiên của user.
-- Người dùng chỉ quản lý được phiên **của chính mình** — không có đường đọc phiên của người khác.
-- Refresh token mới được phát **mỗi lần đăng nhập**; phiên cũ lưu hash cũ không bị ghi đè.
-
-### 5.2. Xoá mềm (Soft Delete)
-
-- **Chuẩn:** `deleted_at: Date | null` — trường này **null** nghĩa là bản ghi đang hoạt động.
-- **Quy tắc truy vấn:** mọi truy vấn mặc định luôn lọc `deleted_at: null`. Repository nền (`shared/infrastructure/database/base-mongo.repository.ts`) áp dụng điều này tự động.
-- **Chơi index Partial Unique:** `partialFilterExpression: { deleted_at: null }` — cho phép tài khoản / tên / email đã xoá mềm được tạo lại.
-
-### 5.3. Bảo mật
-
-| Vấn đề | Cách xử lý |
-|---|---|
-| Mật khẩu lộ | bcrypt 12 vòng; `passwordHash` `select: false` |
-| Refresh token bị lộ | Lưu hash SHA-256, không lưu token thô |
-| Leo thang đặc quyền | Register chỉ tạo `analyst`; admin chỉ qua biến môi trường |
-| CSRF trên OAuth | `state` + PKCE |
-| Token giả mạo | Xác thực `id_token` bằng khóa công khai Google |
-| Spam quên mật khẩu | Bộ đếm cửa sổ thời gian + giới hạn số lần gửi |
-| Phiên còn sống sau khi đổi mật khẩu | Thu hồi toàn bộ phiên |
-| Phát lại refresh token | Token đã dùng bị đánh dấu; hash lưu trong DB |
-| Truy cập phiên của người khác | Policy loader kiểm tra `userId` khu vực |
-
-### 5.4. Phân quyền
-
-| Tuyến đường | Chính sách |
-|---|---|
-| 9 route `@Public()` | `register`, `login`, `refresh`, `forgot-password`, `reset-password`, `google`, `google/callback` |
-| `change-password`, `logout`, `sessions*` | Đăng nhập — chỉ phiên của tôi |
-
-> Mô-đun này không trực tiếp dùng CASL theo tài nguyên. Nguồn sự thật phân quyền nằm ở `shared/interfaces/casl/policies.guard.ts` và tài khoản trong `modules/users`.
-
-## 6. Lịch sử thay đổi
-
-### 2026-11-21
-- **v1.1.0** / 2026-11-21 / Viết lại README mô-đun đầy đủ theo chuẩn 6 phần / Yêu cầu tái đọc / Tài liệu mẫu chuẩn
-
-### 2026-11-XX
-- **v1.0.0** / 2026-11-XX / Bổ sung Google OAuth 2.0 với PKCE + state và xác thực `id_token` / Mở rộng đường đăng nhập, không cần mật khẩu / `modules/auth`, `modules/users`
-- **v0.9.0** / 2026-11-XX / Bổ sung `admin-bootstrap.service.ts` idempotent + route `/admin/users` / Quyết định OPEN-01: không có endpoint tự phong admin / `modules/auth`, `modules/users`
-- **v0.8.0** / 2026-11-XX / Chuyển refresh token từ JWT sang chuỗi ngẫu nhiên + lưu hash SHA-256 / Hạn thực của phiên phải nằm trong DB để thu hồi được ngay / `modules/auth`
-- **v0.5.0** / 2026-11-XX / Bổ sung bộ đếm cửa sổ thời gian cho quên mật khẩu / Chống spam email / `modules/auth`
-- **v0.1.0** / 2026-11-XX / Tạo mô-đun xác thực, tách khỏi `users` / Kiến trúc Clean Architecture / `modules/auth`
-
-- **Định dạng:** `[Phiên bản] / [Ngày] / [Thay đổi gì] / [Lý do] / [Ảnh hưởng đến đâu]`
+`test/unit/auth/` (`auth-admin-bootstrap.spec.ts`, `step6-google-oauth.spec.ts`), `test/unit/workflows/` (`step1-services.spec.ts`, `step1-remember-me-and-issue-needs-info.spec.ts`, `gap-analysis-p2-p3.spec.ts`), `test/e2e/auth-flow.e2e-spec.ts`, `test/e2e/security/` (`google-oauth.e2e-spec.ts`, `google-oauth-cookie.e2e-spec.ts`, `cookie-parser-regression.e2e-spec.ts`).

@@ -69,7 +69,9 @@ export class FeedbackRepository implements FeedbackRepositoryPort {
     const raw = params as unknown as Record<string, unknown>;
     const analysisRunId = String(raw.analysisRunId ?? raw.analysis_run_id ?? params.analysisRunId);
     const findingId = (raw.findingId !== undefined ? raw.findingId : raw.finding_id) as string | null;
-    const limit = Number(raw.limit ?? params.limit ?? 20);
+    const rawLimit = Number(raw.limit ?? params.limit ?? 20);
+    // Chặn trần ở tầng repo (DTO đã giới hạn 1..100; nhánh summary dự phòng dùng 1000).
+    const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(Math.floor(rawLimit), 1), 1000) : 20;
     const label = (raw.label ?? params.label) as string | undefined;
     const sortOrder = String(raw.sortOrder ?? raw.sort_order ?? params.sortOrder ?? 'desc') as 'asc' | 'desc';
     const cursorCreatedAt = (raw.cursorCreatedAt ?? raw.cursor_created_at ?? params.cursorCreatedAt) as Date | undefined;
@@ -137,9 +139,12 @@ export class FeedbackRepository implements FeedbackRepositoryPort {
   async countDistinctAuthors(scope: FeedbackScope): Promise<number> {
     const raw = scope as unknown as Record<string, unknown>;
     const workspaceId = String(raw.workspaceId ?? raw.workspace_id ?? scope.workspaceId);
-    const findingId = String(raw.findingId ?? raw.finding_id ?? scope.findingId);
-    const label = String(raw.label ?? scope.label);
-    if (!isObjectIdHex(workspaceId)) return 0;
+    const rawFinding = raw.findingId ?? raw.finding_id ?? scope.findingId;
+    // Không đếm cho nhận xét cấp run (findingId null) — trước đây String(null) = 'null'.
+    const findingId = typeof rawFinding === 'string' ? rawFinding.trim() : '';
+    if (!findingId || !isObjectIdHex(workspaceId)) return 0;
+    const labels = Array.isArray(scope.labels) && scope.labels.length > 0 ? scope.labels.map(String) : null;
+    const label = labels ? { $in: labels } : String(raw.label ?? scope.label);
     const ids = (await this.model.distinct('author_id', {
       workspace_id: oid(workspaceId),
       finding_id: findingId,

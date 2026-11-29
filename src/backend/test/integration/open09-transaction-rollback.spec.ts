@@ -19,29 +19,25 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
-import { MongooseTransactionService } from '../../src/shared/infrastructure/database/mongoose-transaction.service';
+import {
+  MongooseTransactionService,
+} from '../../src/shared/infrastructure/database/mongoose-transaction.service';
 import { OutboxService } from '../../src/shared/infrastructure/outbox/outbox.service';
 import type { OutboxEventInput } from '../../src/shared/application/ports/outbox.port';
-import { OutboxEventSchema, type IOutboxEvent } from '../../src/shared/infrastructure/outbox/outbox-event.schema';
 import {
-  WorkspaceSchema,
-  type IWorkspace,
-} from '../../src/modules/workspaces/infrastructure/persistence/workspace.schema';
-import {
-  ProjectSchema,
-  type IProject,
-} from '../../src/modules/projects/infrastructure/persistence/project.schema';
-import {
-  DatasetSchema,
-  type IDataset,
-} from '../../src/modules/datasets/infrastructure/persistence/dataset.schema';
+  OutboxEventSchema,
+  type IOutboxEvent,
+} from '../../src/shared/infrastructure/outbox/outbox-event.schema';
+import { WorkspaceSchema, type IWorkspace } from '../../src/modules/workspaces/workspace.schema';
+import { ProjectSchema, type IProject } from '../../src/modules/projects/project.schema';
+import { DatasetSchema, type IDataset } from '../../src/modules/datasets/dataset.schema';
 import {
   DatasetRecordSchema,
   type IDatasetRecord,
-} from '../../src/modules/datasets/infrastructure/persistence/dataset-record.schema';
-import { DatasetsRepository } from '../../src/modules/datasets/infrastructure/persistence/datasets.repository';
-import { WorkspacesRepository } from '../../src/modules/workspaces/infrastructure/persistence/workspaces.repository';
-import { ProjectsRepository } from '../../src/modules/projects/infrastructure/persistence/projects.repository';
+} from '../../src/modules/datasets/dataset-record.schema';
+import { DatasetsRepository } from '../../src/modules/datasets/datasets.repository';
+import { WorkspacesRepository } from '../../src/modules/workspaces/workspaces.repository';
+import { ProjectsRepository } from '../../src/modules/projects/projects.repository';
 import {
   TEST_MONGO_URI,
   TEST_DB_NAME,

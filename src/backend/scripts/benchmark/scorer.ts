@@ -15,7 +15,11 @@
  *      DQ-03 ⇔ invalidRate  > 0 · DQ-04 ⇔ outlierRate  > 0
  *  - Claim sai ⇒ đếm vào `droppedClaims` (ảo giác).
  */
-import { groundAiAssessment, type ICorrelationCell, type IVifRow } from '../../src/modules/analysis/domain/ai-grounding.util';
+import {
+  groundAiAssessment,
+  type ICorrelationCell,
+  type IVifRow,
+} from '../../src/modules/analysis/ai-grounding.util';
 import type { GoldSample } from './gold-set';
 
 export interface InferenceOutcome {

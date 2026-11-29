@@ -2,19 +2,11 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, NotImplementedException } from '@nestjs/common';
 import request from 'supertest';
 import { AllExceptionsFilter } from '../../../src/shared/interfaces/filters/all-exceptions.filter';
-import { TransformInterceptor } from '../../../src/shared/interfaces/interceptors/transform.interceptor';
-import { AuthController } from '../../../src/modules/auth/presentation/controllers/auth.controller';
-import { LoginWithGoogleHandler } from '../../../src/modules/auth/application/commands/login-with-google.handler';
-import { ChangePasswordHandler } from '../../../src/modules/auth/application/commands/change-password.handler';
-import { ForgotPasswordHandler } from '../../../src/modules/auth/application/commands/forgot-password.handler';
-import { LoginHandler } from '../../../src/modules/auth/application/commands/login.handler';
-import { LogoutHandler } from '../../../src/modules/auth/application/commands/logout.handler';
-import { RefreshAccessTokenHandler } from '../../../src/modules/auth/application/commands/refresh-access-token.handler';
-import { RegisterHandler } from '../../../src/modules/auth/application/commands/register.handler';
-import { ResetPasswordHandler } from '../../../src/modules/auth/application/commands/reset-password.handler';
-import { RevokeSessionHandler } from '../../../src/modules/auth/application/commands/revoke-session.handler';
-import { GetSessionByIdHandler } from '../../../src/modules/auth/application/queries/get-session-by-id.handler';
-import { GetSessionsHandler } from '../../../src/modules/auth/application/queries/get-sessions.handler';
+import {
+  TransformInterceptor,
+} from '../../../src/shared/interfaces/interceptors/transform.interceptor';
+import { AuthController } from '../../../src/modules/auth/auth.controller';
+import { AuthService } from '../../../src/modules/auth/auth.service';
 
 /**
  * E2E — AUTH-03 (Buoc 6 / Nhom B).
@@ -38,17 +30,13 @@ describe('E2E — AUTH-03 Google OAuth (GET /auth/google)', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AuthController],
       providers: [
-        { provide: LoginWithGoogleHandler, useValue: handlerStub },
-        { provide: ChangePasswordHandler, useValue: {} },
-        { provide: ForgotPasswordHandler, useValue: {} },
-        { provide: LoginHandler, useValue: {} },
-        { provide: LogoutHandler, useValue: {} },
-        { provide: RefreshAccessTokenHandler, useValue: {} },
-        { provide: RegisterHandler, useValue: {} },
-        { provide: ResetPasswordHandler, useValue: {} },
-        { provide: RevokeSessionHandler, useValue: {} },
-        { provide: GetSessionByIdHandler, useValue: {} },
-        { provide: GetSessionsHandler, useValue: {} },
+        {
+          provide: AuthService,
+          useValue: {
+            buildAuthorizationUrl: handlerStub.buildAuthorizationUrl,
+            loginWithGoogle: handlerStub.execute,
+          },
+        },
       ],
     }).compile();
 

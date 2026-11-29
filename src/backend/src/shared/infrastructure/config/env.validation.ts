@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import {
+  DEFAULT_EMBEDDING_DIM,
+  MAX_EMBEDDING_DIM,
+} from '../../domain/utils/embedding-dim.util';
 
 // Helper chuyển đổi biến môi trường chuỗi sang boolean an toàn
 const boolEnv = (defaultValue = false) : z.ZodEffects<z.ZodBoolean, boolean, unknown> =>
@@ -12,6 +16,16 @@ export const EnvironmentSchema = z.object({
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   PORT: z.coerce.number().default(3000),
   API_PREFIX: z.string().default('api/v1'),
+  /**
+   * Số request/phút cho nhóm throttle `default` (mặc định 200 — xem `app.module.ts`).
+   * Chỉ nên nới trong môi trường đo tải (k6), vì throttle là hàng rào bảo vệ.
+   */
+  THROTTLE_DEFAULT_LIMIT: z.coerce.number().int().positive().default(200),
+  THROTTLE_DEFAULT_TTL_MS: z.coerce.number().int().positive().default(60_000),
+  /**
+   * TTL cache biểu đồ (ms). `0` = tắt cache (đo baseline hiệu năng / dữ liệu luôn tươi).
+   */
+  CHART_CACHE_TTL_MS: z.coerce.number().int().nonnegative().default(60_000),
   CORS_ORIGIN: z.string().default('http://localhost:5173'),
   /** URL gốc của ứng dụng web — dùng cho link trong email (VD: link đặt lại mật khẩu). */
   APP_URL: z.string().optional(),
@@ -124,7 +138,7 @@ export const EnvironmentSchema = z.object({
    *
    * GĐ11 — mặc định hạ 100.000 → 50.000 (đo được peak RSS 568 MB trên dataset
    * 100.000 dòng thật). Vẫn cấu hình được qua biến môi trường này.
-   * @see modules/analysis/application/commands/run-analysis.handler.ts
+   * @see modules/analysis/analysis.service.ts
    */
   ANALYSIS_MAX_ROWS: z.coerce.number().int().min(1).max(5_000_000).default(50_000),
   /**
@@ -141,8 +155,24 @@ export const EnvironmentSchema = z.object({
    * → tổng số phân tích đồng thời = N × giá trị này.
    */
   ANALYSIS_MAX_CONCURRENCY: z.coerce.number().int().min(1).max(8).default(1),
+  /**
+   * Chiều vector đặc trưng RAG few-shot.
+   *
+   * Mặc định lấy từ `DEFAULT_EMBEDDING_DIM` — **nguồn sự thật duy nhất**, dùng
+   * chung với runtime (`RagFewShotService`) và script migration
+   * `db:migrate:scrub-few-shot` (OPEN-FB-02).
+   *
+   * Lưu ý: `EMBEDDING_MODEL` là biến **chết** — `embedText` là hàm hash nội
+   * bộ (FNV-1a), không gọi model embedding nào. Giữ lại để không phá tài liệu
+   * cũ; giá trị `dim` chỉ là số phần tử của vector đặc trưng.
+   */
   EMBEDDING_MODEL: z.string().default('qwen3-embedding-0.6b'),
-  EMBEDDING_DIM: z.coerce.number().int().min(1).default(1024),
+  EMBEDDING_DIM: z.coerce
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_EMBEDDING_DIM)
+    .default(DEFAULT_EMBEDDING_DIM),
 
   // Realtime WebSocket (Socket.io)
   SOCKET_ENABLED: boolEnv(true),

@@ -26,7 +26,10 @@
  * đã che PII, và `groundAiAssessment()` vẫn đối chiếu với ô ma trận GỐC (không phải
  * bản nén) nên phép đo ảo giác giữ nguyên độ chặt.
  */
-import { buildCorrV1Prompt, type CorrV1Context } from '../../src/modules/analysis/domain/ai-grounding.util';
+import {
+  buildCorrV1Prompt,
+  type CorrV1Context,
+} from '../../src/modules/analysis/ai-grounding.util';
 import type { ColumnStat } from './gold-set';
 
 export interface BenchmarkPromptContext extends CorrV1Context {

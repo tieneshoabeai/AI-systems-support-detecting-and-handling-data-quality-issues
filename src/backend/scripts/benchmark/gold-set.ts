@@ -12,7 +12,11 @@
  *
  * Bộ sinh DETERMINISTIC (PRNG seed cố định) → chạy lại cho cùng kết quả.
  */
-import type { CorrV1Context, ICorrelationCell, IVifRow } from '../../src/modules/analysis/domain/ai-grounding.util';
+import type {
+  CorrV1Context,
+  ICorrelationCell,
+  IVifRow,
+} from '../../src/modules/analysis/ai-grounding.util';
 import { MAX_COLUMNS_PER_SAMPLE } from './models';
 
 export type DqCode = 'DQ-01' | 'DQ-02' | 'DQ-03' | 'DQ-04' | 'DQ-05';

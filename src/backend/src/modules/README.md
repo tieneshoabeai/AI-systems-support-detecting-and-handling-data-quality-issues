@@ -1,121 +1,113 @@
-# Các Mô-đun Nghiệp Vụ
+# Các Module Nghiệp Vụ — 13 Module (Thực Tế)
 
-Hệ thống backend gồm **13 mô-đun nghiệp vụ**. Mỗi mô-đun là một **ngữ cảnh giới hạn** độc lập, tuân thủ Clean Architecture 4 tầng và chỉ giao tiếp qua `index.ts` (hợp đồng công khai).
+Backend có **13 module** trong `src/backend/src/modules/`. Mỗi module là một **ngữ cảnh giới hạn**, giao tiếp ra ngoài chỉ qua `index.ts` (hợp đồng công khai, kiểm chứng bởi `clean-architecture.spec.ts` và ESLint).
 
----
+Kiến trúc: **Modular Monolith, mỗi module là một khối phẳng** — xem [ADR-0003](../../../../docs/adr/0003-all-simple-modular-monolith.md).
 
-## 1. Danh mục mô-đun
-
-| Mô-đun | Phạm vi trách nhiệm | README |
-|---|---|---|
-| `users` | Tài khoản, phiên đăng nhập, quản trị, khóa tài khoản | [README](./users/README.md) |
-| `auth` | Đăng ký, đăng nhập, JWT, refresh, Google OAuth 2.0, quên mật khẩu | [README](./auth/README.md) |
-| `workspaces` | Không gian làm việc, vai trò thành viên, hạn ngạch, chuyển chủ sở hữu | [README](./workspaces/README.md) |
-| `projects` | Dự án, thành viên, trạng thái, snapshot, cascade | [README](./projects/README.md) |
-| `datasets` | Nhập CSV streaming, schema, dòng dữ liệu, phát hiện vấn đề, PII | [README](./datasets/README.md) |
-| `data-view` | Lưới dữ liệu ảo, phân trang keyset, thống kê cột, biểu đồ | [README](./data-view/README.md) |
-| `analysis` | Phân tích chất lượng dữ liệu, AI job nội bộ, báo cáo PDF, tổng kết | [README](./analysis/README.md) |
-| `feedback` | Phản hồi người dùng, RAG few-shot, chỉ số chất lượng AI | [README](./feedback/README.md) |
-| `issues` | Báo cáo lỗi, tệp đính kèm, quản trị, vòng đời trạng thái | [README](./issues/README.md) |
-| `notifications` | Hộp thư, push ntfy, email, tùy chọn người dùng | [README](./notifications/README.md) |
-| `overview` | Tổng quan dashboard (chỉ đọc) | [README](./overview/README.md) |
-| `realtime` | WebSocket Socket.IO, phòng, thu hồi token | [README](./realtime/README.md) |
-| `audit` | Nhật ký kiểm toán append-only | [README](./audit/README.md) |
+> Đặc tả kế hoạch (khác hiện thực) nằm ở `docs/modules/`. README ở đây mô tả **mã nguồn thật**.
 
 ---
 
-## 2. Cấu trúc chung
+## 1. Danh mục (đếm từ mã nguồn)
 
-Mỗi mô-đun đều có **cùng một bố cục**:
+Số tệp không tính `*.spec.ts`. Cột service đếm method public của service nghiệp vụ chính; service phụ trợ mô tả trong README từng module.
+
+| Module | Tệp `.ts` | Service chính (số method) | Controller | README |
+|---|---:|---|---|---|
+| `users` | 12 | `UsersService` 17 | 2 (`users`, `admin/users`), 5 route | [README](./users/README.md) |
+| `auth` | 16 | `AuthService` 12 | 1 (`auth`), 13 route | [README](./auth/README.md) |
+| `workspaces` | 13 | `WorkspacesService` 14 | 1, 10 route | [README](./workspaces/README.md) |
+| `projects` | 16 | `ProjectsService` 18 | 1, 12 route | [README](./projects/README.md) |
+| `datasets` | 20 | `DatasetsService` 9 | 1, 6 route | [README](./datasets/README.md) |
+| `data-view` | 7 | `DataViewService` 4 | 1, 4 route | [README](./data-view/README.md) |
+| `analysis` | 43 | `AnalysisService` 7, `AnalysisReportService` 5 | 3 (analysis, report, summary), 10 route | [README](./analysis/README.md) |
+| `feedback` | 10 | `FeedbackService` 7 | 1, 7 route | [README](./feedback/README.md) |
+| `issues` | 9 | `IssuesService` 9 | 1 (user + admin), 9 route | [README](./issues/README.md) |
+| `notifications` | 11 | `NotificationsService` 6 | 1, 5 route | [README](./notifications/README.md) |
+| `overview` | 5 | `OverviewService` 2 | 1, 2 route (chỉ đọc) | [README](./overview/README.md) |
+| `realtime` | 8 | `RealtimeService` 4 | 0 (WebSocket) | [README](./realtime/README.md) |
+| `audit` | 6 | `AuditService` 1 | 0 (chỉ ghi nối tiếp) | [README](./audit/README.md) |
+
+Tổng: 176 tệp `.ts`, 83 route trong `modules/` (hợp đồng API 85 route, gồm 2 route health ở `app.controller.ts`).
+
+---
+
+## 2. Cấu trúc một module
+
+Cả 13 module theo **Template Simple**: mọi tệp nằm phẳng ở gốc module, không có thư mục tầng (ngoại lệ duy nhất là `analysis/assets/` chứa font).
 
 ```text
 <module>/
-├── domain/           # Lõi nghiệp vụ thuần: entity, value-object, port, event
-│   ├── entities/
-│   ├── value-objects/
-│   ├── events/
-│   ├── ports/
-│   └── services/     # (một số mô-đun) hàm thuần dùng chung
-├── application/      # Ca sử dụng: command/query handler (CQRS), policy loader, service
-│   ├── commands/
-│   ├── queries/
-│   ├── services/
-│   └── policy-loaders/
-├── infrastructure/   # Adapter: Mongoose schema, repository, mapper
-└── presentation/     # Controller REST, DTO (Zod), response mapper
+├── *.controller.ts          # HTTP + DTO (Zod); realtime dùng *.gateway.ts
+├── *.service.ts             # nghiệp vụ
+├── *.repository.ts          # truy vấn MongoDB
+├── *.schema.ts, *.mapper.ts # Mongoose schema, đổi document <-> entity
+├── *.types.ts               # entity, port, event, kiểu
+├── *.util.ts / *.utils.ts   # hàm thuần / hàm dùng chung của service
+├── *.loader.ts, *.adapter.ts, *.subscriber.ts, *.strategy.ts   # nếu cần
+├── <module>.module.ts       # nối DI
+└── index.ts                 # hợp đồng công khai
 ```
+
+- Trong module: controller → service → repository (service gọi repository qua port).
+- Giữa các module: chỉ qua `index.ts` (và `*.module.ts` để nối DI), không phụ thuộc vòng.
 
 ---
 
-## 3. Quy tắc phụ thuộc
+## 3. Quy tắc phụ thuộc (kiểm chứng tự động)
+
+Tầng suy từ **hậu tố tên tệp** (`test/helpers/resolve-import.ts`): `*.types|util.ts` = domain; `*.service|loader|subscriber|utils.ts` = application; `*.repository|schema|mapper|adapter|strategy.ts` = infrastructure (trừ `*-email.mapper.ts`).
 
 | Mã | Quy tắc | Kiểm chứng |
 |---|---|---|
-| CA1 | `domain` không import `application` / `infrastructure` / `presentation` | `clean-architecture.spec.ts` |
-| CA2 | `domain` không import framework | `clean-architecture.spec.ts` |
-| CA3 | `domain` không import mô-đun khác | `clean-architecture.spec.ts` |
-| CA4 | `application` chỉ import `domain` | `clean-architecture.spec.ts` |
-| CA5 | `shared` không import từ `modules/` | `clean-architecture.spec.ts` |
-| CA6 | `infrastructure` được import `domain` | `clean-architecture.spec.ts` |
-| CA7 | `presentation` được import `application` | `clean-architecture.spec.ts` |
-| CA8 | Import chéo mô-đun phải qua `index.ts` | `arch:cross-imports` |
-| CA9 | `presentation` không chứa logic nghiệp vụ | `clean-architecture.spec.ts` |
-| CA10 | Repository chỉ được gọi từ `application` / `infrastructure` | `clean-architecture.spec.ts` |
-| CA11 | `domain` không dùng `any` | ESLint |
-| CA12 | Controller không chứa logic nghiệp vụ | `clean-architecture.spec.ts` |
-| CA13 | `shared/domain` không import framework | `clean-architecture.spec.ts` |
-| CA14 | `shared/domain` không import `shared/interfaces` | `clean-architecture.spec.ts` |
+| CA1 | domain không import application, infrastructure hay framework | `clean-architecture.spec.ts` + ESLint |
+| CA2 | application không import infrastructure hay thư viện hạ tầng | `clean-architecture.spec.ts` + ESLint |
+| CA3 | infrastructure không chạm domain/application của module khác | `clean-architecture.spec.ts` |
+| CA4 | domain không import domain của module khác | `clean-architecture.spec.ts` |
+| CA5 | `shared` không import từ `modules/` | `clean-architecture.spec.ts` + ESLint (cảnh báo) |
+| CA6 | Không import schema Mongoose của module khác | `clean-architecture.spec.ts` |
+| CA7 | application không import thẳng tệp service của module khác | `clean-architecture.spec.ts` |
+| CA8 / MM2 | Import chéo module phải qua `index.ts` hoặc `*.module.ts` | `clean-architecture.spec.ts` + ESLint |
+| CA9 | Đồ thị module không có chu trình | `clean-architecture.spec.ts` |
+| CA10 | Không phụ thuộc SDK AI bên ngoài | `clean-architecture.spec.ts` |
+| CA11 | domain chỉ import phần thuần của `shared/` | `clean-architecture.spec.ts` |
+| CA20 / MM6 | application, service không dùng HttpException / HttpStatus | `clean-architecture.spec.ts`, `modular-monolith.spec.ts` |
+| MM5 | Module phẳng (trừ `assets/`), đúng một `*.module.ts` ở gốc | `modular-monolith.spec.ts` |
+| OPEN-09 | Mọi lệnh ghi MongoDB phải mang session (ngoại lệ có đánh dấu) | `mongo-session-arch.spec.ts` |
+
+Các spec nằm ở `test/unit/arch/`.
+
+**Giới hạn hiện tại:** một số module vẫn ghi qua repository port của module khác: `auth → users`, `feedback → analysis`, `issues → notifications`, `notifications → users`.
 
 ---
 
-## 4. Vai trò trong mô hình phân quyền 3 tầng
+## 4. Phân quyền 3 tầng (thực tế)
 
-| Tầng | Mô-đun sở hữu | Vai trò |
+| Tầng | Module sở hữu | Vai trò |
 |---|---|---|
-| **Hệ thống** | `users`, `auth` | `admin`, `analyst` |
-| **Workspace** | `workspaces` | `owner`, `member` |
-| **Project** | `projects` | `owner`, `member`, `viewer` |
+| Hệ thống | `users`, `auth` | `admin`, `analyst` |
+| Workspace | `workspaces` | `owner`, `member` |
+| Project | `projects` | `owner`, `member`, `viewer` |
 
-Quy tắc suy ra:
-
-| Vai trò workspace | Vai trò project suy ra |
-|---|---|
-| `owner` | `owner` — toàn quyền trên mọi project của workspace |
-| `member` | lấy đúng vai trò ghi trong `project.members`; nếu không có → `viewer` |
-
-Hai **context port** (`WORKSPACE_CONTEXT_PORT`, `PROJECT_CONTEXT_PORT`) — khai báo trong `shared/application/ports/` và hiện thực ở `modules/workspaces/infrastructure/adapters/workspace-context.adapter.ts` và `modules/projects/infrastructure/adapters/project-context.adapter.ts` — giúp CASL giải quyết vai trò theo từng request.
+Quy tắc suy ra: `owner` workspace → `owner` mọi project trong workspace; `member` workspace lấy đúng vai trò ghi trong `project.members`, nếu không có → `viewer`. Hai cổng ngữ cảnh (`WORKSPACE_CONTEXT_PORT`, `PROJECT_CONTEXT_PORT` trong `shared/application/ports/`) hiện thực ở `workspaces/workspace-context.adapter.ts` và `projects/project-context.adapter.ts` — chịu lỗi (lỗi truy vấn trả rỗng, không chặn oan).
 
 ---
 
-## 5. Lưu đồ mô-đun
+## 5. Phụ thuộc giữa các module
+
+Theo import thật (`from '../<module>'`), mũi tên đọc là "dùng":
 
 ```text
-users ──▶ auth ──▶ workspaces ──▶ projects ──▶ datasets ──▶ data-view
-                                    │              │
-                                    │              └──▶ analysis ──▶ feedback
-                                    │                            │
-                                    ├──▶ issues ──▶ notifications
-                                    └──▶ overview
-
-realtime  (nhận event từ mọi mô-đun)
-audit     (ghi nhật ký từ mọi mô-đun)
+users, audit    -> (không dùng module nào)
+auth            -> users
+workspaces      -> users
+projects        -> users, workspaces
+realtime        -> users, workspaces, projects
+notifications   -> users, realtime
+issues          -> users, notifications, realtime, audit
+datasets        -> projects, workspaces, audit
+data-view       -> datasets
+overview        -> projects, workspaces
+analysis        -> datasets, projects, users, notifications, realtime, audit
+feedback        -> analysis, projects, workspaces, users, realtime, audit
 ```
-
----
-
-## 6. Mô-đun nào có README?
-
-Tất cả 13 mô-đun đều có README riêng, mô tả **trạng thái hiện thực hiện tại**: cấu trúc thư mục, domain model, phân quyền, API, lưu trữ và kiểm thử liên quan.
-
-Đặc tả **kế hoạch** (khác với hiện thực) nằm ở `../../../../../docs/modules/`.
-
----
-
-## 7. Liên quan
-
-| Tài liệu | Nội dung |
-|---|---|
-| [`../shared/README.md`](../shared/README.md) | Lớp cross-cutting: CASL, keyset, event bus, outbox/inbox |
-| [`../README.md`](../../README.md) | Hướng dẫn vận hành backend |
-| [`../../../../README.md`](../../../../README.md) | Kiến trúc tổng thể dự án |
-| `../../../../docs/modules/` | Đặc tả mô-đun (kế hoạch) |

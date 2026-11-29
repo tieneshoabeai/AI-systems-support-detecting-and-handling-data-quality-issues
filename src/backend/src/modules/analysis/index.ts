@@ -2,10 +2,8 @@
  * Public contract của module ANALYSIS.
  *
  * Các module khác chỉ được import qua file này (quy tắc CA8 — cross-module
- * import phải đi qua public contract), không import sâu vào
- * `domain/ports/...` hay `application/...`.
+ * import phải đi qua public contract), không import sâu vào file nội bộ của module.
  */
-
 export {
   ANALYSIS_REPOSITORY_PORT,
   type AiJobRecord,
@@ -21,19 +19,10 @@ export {
   type ProjectSaveRecord,
   type ReportJobRecord,
   type VifShape,
-} from './domain/ports/analysis.repository.port';
-
-export {
   RAG_FEW_SHOT_PORT,
   type RagFewShotPort,
-} from './domain/ports/rag-few-shot.port';
-
-// ── GĐ10 — Guard theo cardinality ────────────────────────────────────────
-export {
-  MAX_CORRELATION_CELLS,
-  exceedsCardinalityGuard,
-} from './domain/correlation.util';
-
+} from './analysis.types';
+export { MAX_CORRELATION_CELLS, exceedsCardinalityGuard } from './correlation.util';
 export {
   DEFAULT_MAX_AGE_DAYS,
   DEFAULT_MIN_TRUST_SCORE,
@@ -51,25 +40,8 @@ export {
   stripIdentifiers,
   type FewShotExample,
   type RagQuery,
-} from './domain/rag-few-shot.util';
-
-// ── Handlers (Command/Query) ──────────────────────────
-// ── Queries (đọc) ──────────────────────────────────────────────
-export { DownloadReportFileHandler } from './application/queries/download-report-file.handler';
-export { GetJobHandler } from './application/queries/get-job.handler';
-export { GetReportFileMetaHandler } from './application/queries/get-report-file-meta.handler';
-export { GetResultHandler } from './application/queries/get-result.handler';
-export { GetEvidenceSamplesHandler } from './application/queries/get-evidence-samples.handler';
-export { GetSummaryHandler } from './application/queries/get-summary.handler';
-
-// ── Commands (ghi) ─────────────────────────────────────────────
-export { BuildPromptForJobHandler } from './application/commands/build-prompt-for-job.handler';
-export { CreateSummaryHandler } from './application/commands/create-summary.handler';
-export { IngestAiResultHandler } from './application/commands/ingest-ai-result.handler';
-export { RequestReportHandler } from './application/commands/request-report.handler';
-export { RetryJobHandler } from './application/commands/retry-job.handler';
-export { RunAnalysisHandler } from './application/commands/run-analysis.handler';
-
-// ── Policy loaders (dùng cho `@PolicyResource` — tầng động chống IDOR) ────
-export { AnalysisJobPolicyLoader } from './application/policy-loaders/analysis-job-policy.loader';
-export { AnalysisRunPolicyLoader } from './application/policy-loaders/analysis-run-policy.loader';
+} from './rag-few-shot.util';
+export { AnalysisReportService } from './analysis-report.service';
+export { AnalysisService } from './analysis.service';
+export { AnalysisJobPolicyLoader } from './analysis-job-policy.loader';
+export { AnalysisRunPolicyLoader } from './analysis-run-policy.loader';

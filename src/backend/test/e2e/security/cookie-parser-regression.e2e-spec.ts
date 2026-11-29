@@ -2,18 +2,8 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication } from '@nestjs/common';
 import cookieParser from 'cookie-parser';
 import request from 'supertest';
-import { AuthController } from '../../../src/modules/auth/presentation/controllers/auth.controller';
-import { LoginWithGoogleHandler } from '../../../src/modules/auth/application/commands/login-with-google.handler';
-import { ChangePasswordHandler } from '../../../src/modules/auth/application/commands/change-password.handler';
-import { ForgotPasswordHandler } from '../../../src/modules/auth/application/commands/forgot-password.handler';
-import { LoginHandler } from '../../../src/modules/auth/application/commands/login.handler';
-import { LogoutHandler } from '../../../src/modules/auth/application/commands/logout.handler';
-import { RefreshAccessTokenHandler } from '../../../src/modules/auth/application/commands/refresh-access-token.handler';
-import { RegisterHandler } from '../../../src/modules/auth/application/commands/register.handler';
-import { ResetPasswordHandler } from '../../../src/modules/auth/application/commands/reset-password.handler';
-import { RevokeSessionHandler } from '../../../src/modules/auth/application/commands/revoke-session.handler';
-import { GetSessionByIdHandler } from '../../../src/modules/auth/application/queries/get-session-by-id.handler';
-import { GetSessionsHandler } from '../../../src/modules/auth/application/queries/get-sessions.handler';
+import { AuthController } from '../../../src/modules/auth/auth.controller';
+import { AuthService } from '../../../src/modules/auth/auth.service';
 
 /**
  * E2E — REGRESSION P1 (gap analysis 2026-11-18).
@@ -34,17 +24,13 @@ describe('E2E — REGRESSION P1: cookieParser giup `req.cookies` doc duoc', () =
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AuthController],
       providers: [
-        { provide: LoginWithGoogleHandler, useValue: { buildAuthorizationUrl: jest.fn(), execute: jest.fn() } },
-        { provide: ChangePasswordHandler, useValue: {} },
-        { provide: ForgotPasswordHandler, useValue: {} },
-        { provide: LoginHandler, useValue: {} },
-        { provide: LogoutHandler, useValue: {} },
-        { provide: RefreshAccessTokenHandler, useValue: {} },
-        { provide: RegisterHandler, useValue: {} },
-        { provide: ResetPasswordHandler, useValue: {} },
-        { provide: RevokeSessionHandler, useValue: {} },
-        { provide: GetSessionByIdHandler, useValue: {} },
-        { provide: GetSessionsHandler, useValue: {} },
+        {
+          provide: AuthService,
+          useValue: {
+            buildAuthorizationUrl: jest.fn(),
+            loginWithGoogle: jest.fn(),
+          },
+        },
       ],
     }).compile();
 
@@ -59,8 +45,8 @@ describe('E2E — REGRESSION P1: cookieParser giup `req.cookies` doc duoc', () =
     const app = await createApp(false);
     const execute = jest.fn().mockResolvedValue({ access_token: 'a' });
     // Ghi de provider sau khi compile de quan sat tham so truyền vào.
-    const loginWithGoogle = app.get(LoginWithGoogleHandler, { strict: false });
-    (loginWithGoogle as unknown as { execute: jest.Mock }).execute = execute;
+    const loginWithGoogle = app.get(AuthService, { strict: false });
+    (loginWithGoogle as unknown as { loginWithGoogle: jest.Mock }).loginWithGoogle = execute;
 
     await request(app.getHttpServer())
       .get('/auth/google/callback?code=abc&state=state-1')
@@ -75,8 +61,8 @@ describe('E2E — REGRESSION P1: cookieParser giup `req.cookies` doc duoc', () =
   it('CO cookieParser -> `req.cookies` doc dung -> expectedState khop cookie', async () => {
     const app = await createApp(true);
     const execute = jest.fn().mockResolvedValue({ access_token: 'a' });
-    const loginWithGoogle = app.get(LoginWithGoogleHandler, { strict: false });
-    (loginWithGoogle as unknown as { execute: jest.Mock }).execute = execute;
+    const loginWithGoogle = app.get(AuthService, { strict: false });
+    (loginWithGoogle as unknown as { loginWithGoogle: jest.Mock }).loginWithGoogle = execute;
 
     const res = await request(app.getHttpServer())
       .get('/auth/google/callback?code=abc&state=state-1')

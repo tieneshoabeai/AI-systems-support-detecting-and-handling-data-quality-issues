@@ -5,10 +5,10 @@ import { RealtimeRooms } from '../../shared/domain/utils/realtime-events';
 import type { RealtimeTransportPort } from './realtime.transport';
 
 /**
- * REALTIME — Socket.IO transport adapter (infrastructure).
+ * REALTIME — Socket.IO transport adapter.
  *
- * Đây là nơi DUY NHẤT trong module realtime được phép biết tới `socket.io`.
- * `application/` chỉ gọi qua `RealtimeTransportPort`.
+ * Đây là nơi DUY NHẤT trong module realtime được phép biết tới `socket.io` (phía phát sự kiện).
+ * `RealtimeService` chỉ gọi qua `RealtimeTransportPort`.
  */
 @Injectable()
 export class SocketIoRealtimeTransport implements RealtimeTransportPort {
