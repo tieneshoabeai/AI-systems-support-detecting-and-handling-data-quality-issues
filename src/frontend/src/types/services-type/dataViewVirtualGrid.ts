@@ -27,3 +27,5 @@ export type getDatasetsByDatasetIdChartDataParamsQuery = getDatasetsByDatasetIdC
 export type getDatasetsByDatasetIdChartDataParamsPath = getDatasetsByDatasetIdChartDataParams["path"]
 export type getDatasetsByDatasetIdChartDataResponses = getDatasetsByDatasetIdChartDataRequest["responses"]
 export type getDatasetsByDatasetIdChartDataResponse200 = NonNullable<getDatasetsByDatasetIdChartDataResponses["200"]>
+export type getDatasetsByDatasetIdChartDataResponse200Content = NonNullable<getDatasetsByDatasetIdChartDataResponse200["content"]>[keyof NonNullable<getDatasetsByDatasetIdChartDataResponse200["content"]>]
+export type getDatasetsByDatasetIdChartDataResponse404 = NonNullable<getDatasetsByDatasetIdChartDataResponses["404"]>

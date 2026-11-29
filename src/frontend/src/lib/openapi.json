@@ -163,23 +163,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Kết quả phân tích mới nhất kèm mã job AI hiện hành nếu đã tạo.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "analysisId": { "type": "string" },
-                    "analysisRunId": { "type": "string" },
-                    "inputFingerprint": { "type": "string" },
-                    "jobId": { "type": "string", "description": "Mã AI job mới nhất để đọc trạng thái hoặc retry." },
-                    "pollUrl": { "type": "string", "description": "Đường dẫn hiện có để polling AI job." },
-                    "aiCorrelationAssessment": { "type": "object", "additionalProperties": true }
-                  },
-                  "additionalProperties": true
-                }
-              }
-            }
+            "description": "Thành công"
           }
         },
         "security": [
@@ -4387,7 +4371,42 @@
                             "isNotEmpty"
                           ]
                         },
-                        "value": {}
+                        "value": {
+                          "anyOf": [
+                            {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "maxLength": 500
+                                },
+                                {
+                                  "type": "number"
+                                },
+                                {
+                                  "type": "boolean"
+                                }
+                              ]
+                            },
+                            {
+                              "type": "array",
+                              "items": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "maxLength": 500
+                                  },
+                                  {
+                                    "type": "number"
+                                  },
+                                  {
+                                    "type": "boolean"
+                                  }
+                                ]
+                              },
+                              "maxItems": 1000
+                            }
+                          ]
+                        }
                       },
                       "required": [
                         "column",
@@ -4455,7 +4474,7 @@
                   "limit": {
                     "type": "integer",
                     "minimum": 1,
-                    "maximum": 200,
+                    "maximum": 500,
                     "default": 50
                   }
                 },
@@ -4556,7 +4575,373 @@
         ],
         "responses": {
           "200": {
-            "description": "Thanh cong"
+            "description": "Số liệu biểu đồ của từng cột (một phần tử cho mỗi cột được chọn)",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "success",
+                    "data"
+                  ],
+                  "properties": {
+                    "success": {
+                      "type": "boolean",
+                      "enum": [
+                        true
+                      ]
+                    },
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "charts": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "column_key": {
+                                "type": "string",
+                                "description": "Key ổn định của cột (vd \"c3\")."
+                              },
+                              "column_name": {
+                                "type": "string",
+                                "description": "Tên hiển thị của cột."
+                              },
+                              "data_type": {
+                                "type": "string",
+                                "enum": [
+                                  "string",
+                                  "number",
+                                  "boolean",
+                                  "date"
+                                ],
+                                "description": "Kiểu dữ liệu đã suy luận của cột."
+                              },
+                              "total_records": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Tổng số dòng toàn bộ dataset."
+                              },
+                              "sampled_records": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Số dòng thực sự đọc để tính (bị giới hạn bởi `max_rows`)."
+                              },
+                              "truncated": {
+                                "type": "boolean",
+                                "description": "`true` khi số liệu được tính trên **mẫu** chứ không phải toàn bộ dataset."
+                              },
+                              "missing_count": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "description": "Số giá trị thiếu trong mẫu đã đọc."
+                              },
+                              "missing_ratio": {
+                                "type": "number",
+                                "minimum": 0,
+                                "maximum": 1,
+                                "description": "`missing_count / sampled_records` (không làm tròn)."
+                              },
+                              "histogram": {
+                                "type": "object",
+                                "properties": {
+                                  "column_key": {
+                                    "type": "string",
+                                    "description": "Key ổn định của cột (vd \"c3\")."
+                                  },
+                                  "column_name": {
+                                    "type": "string",
+                                    "description": "Tên hiển thị của cột."
+                                  },
+                                  "method": {
+                                    "type": "string",
+                                    "enum": [
+                                      "freedman_diaconis",
+                                      "sturges",
+                                      "single_value"
+                                    ],
+                                    "description": "Cách chọn số bin: `freedman_diaconis` (2·IQR·n^(-1/3)), `sturges` (ceil(log2 n)+1) khi IQR = 0, `single_value` khi cột chỉ có một giá trị."
+                                  },
+                                  "bins": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "from": {
+                                          "type": "number",
+                                          "description": "Cận trái của bin (số thực)."
+                                        },
+                                        "to": {
+                                          "type": "number",
+                                          "description": "Cận phải của bin (số thực)."
+                                        },
+                                        "count": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "description": "Số giá trị rơi vào bin này."
+                                        }
+                                      },
+                                      "required": [
+                                        "from",
+                                        "to",
+                                        "count"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "description": "Các bin đã sắp xếp tăng dần; tối đa 50 bin."
+                                  }
+                                },
+                                "required": [
+                                  "column_key",
+                                  "column_name",
+                                  "method",
+                                  "bins"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Chỉ có với cột `number`."
+                              },
+                              "box_plot": {
+                                "type": "object",
+                                "properties": {
+                                  "column_key": {
+                                    "type": "string",
+                                    "description": "Key ổn định của cột (vd \"c3\")."
+                                  },
+                                  "column_name": {
+                                    "type": "string",
+                                    "description": "Tên hiển thị của cột."
+                                  },
+                                  "q1": {
+                                    "type": "number",
+                                    "description": "Tứ phân vị 1 (nội suy type 7)."
+                                  },
+                                  "median": {
+                                    "type": "number",
+                                    "description": "Trung vị (nội suy type 7)."
+                                  },
+                                  "q3": {
+                                    "type": "number",
+                                    "description": "Tứ phân vị 3 (nội suy type 7)."
+                                  },
+                                  "whisker_low": {
+                                    "type": "number",
+                                    "description": "Râu dưới: giá trị nhỏ nhất còn nằm trong rào IQR 1,5×."
+                                  },
+                                  "whisker_high": {
+                                    "type": "number",
+                                    "description": "Râu trên: giá trị lớn nhất còn nằm trong rào IQR 1,5×."
+                                  },
+                                  "outside_count": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Số giá trị nằm ngoài rào — **không** mặc định là lỗi dữ liệu."
+                                  },
+                                  "n": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Số quan sát số hữu ích đã dùng để tính."
+                                  }
+                                },
+                                "required": [
+                                  "column_key",
+                                  "column_name",
+                                  "q1",
+                                  "median",
+                                  "q3",
+                                  "whisker_low",
+                                  "whisker_high",
+                                  "outside_count",
+                                  "n"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Chỉ có với cột `number`."
+                              },
+                              "category": {
+                                "type": "object",
+                                "properties": {
+                                  "column_key": {
+                                    "type": "string",
+                                    "description": "Key ổn định của cột (vd \"c3\")."
+                                  },
+                                  "column_name": {
+                                    "type": "string",
+                                    "description": "Tên hiển thị của cột."
+                                  },
+                                  "top_n": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 20,
+                                    "description": "Số nhóm tối đa được trả về (theo `top_n` của request)."
+                                  },
+                                  "items": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "value": {
+                                          "type": "string",
+                                          "description": "Giá trị của nhóm (đã chuẩn hoá sang chuỗi)."
+                                        },
+                                        "count": {
+                                          "type": "integer",
+                                          "minimum": 0,
+                                          "description": "Số bản ghi thuộc nhóm này."
+                                        },
+                                        "rate": {
+                                          "type": "number",
+                                          "minimum": 0,
+                                          "maximum": 1,
+                                          "description": "Tỷ trọng = count / (số giá trị không thiếu), làm tròn 4 chữ số thập phân."
+                                        }
+                                      },
+                                      "required": [
+                                        "value",
+                                        "count",
+                                        "rate"
+                                      ],
+                                      "additionalProperties": false
+                                    },
+                                    "description": "Các nhóm phổ biến nhất, đã sắp xếp giảm dần theo count."
+                                  },
+                                  "other": {
+                                    "type": "object",
+                                    "properties": {
+                                      "count": {
+                                        "type": "integer",
+                                        "minimum": 0,
+                                        "description": "Số bản ghi còn lại ngoài Top N."
+                                      },
+                                      "rate": {
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1,
+                                        "description": "Tỷ trọng của nhóm \"còn lại\"."
+                                      }
+                                    },
+                                    "required": [
+                                      "count",
+                                      "rate"
+                                    ],
+                                    "additionalProperties": false,
+                                    "nullable": true,
+                                    "description": "Nhóm \"các giá trị còn lại\" — `null` khi không có giá trị nào ngoài Top N."
+                                  },
+                                  "distinct_count": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "description": "Tổng số giá trị khác nhau (không tính rỗng)."
+                                  },
+                                  "masked": {
+                                    "type": "boolean",
+                                    "description": "`true` khi cột bị đánh dấu PII ⇒ **không** trả giá trị thô; chỉ có `distinct_count` và thống kê thiếu. `items` sẽ là mảng rỗng."
+                                  }
+                                },
+                                "required": [
+                                  "column_key",
+                                  "column_name",
+                                  "top_n",
+                                  "items",
+                                  "other",
+                                  "distinct_count"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Chỉ có với cột `string` / `boolean`."
+                              }
+                            },
+                            "required": [
+                              "column_key",
+                              "column_name",
+                              "data_type",
+                              "total_records",
+                              "sampled_records",
+                              "truncated",
+                              "missing_count",
+                              "missing_ratio"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Một phần tử cho mỗi cột (không phải 3 mảng tách biệt)."
+                        }
+                      },
+                      "required": [
+                        "charts"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "example": {
+                  "success": true,
+                  "data": {
+                    "charts": [
+                      {
+                        "column_key": "c0",
+                        "column_name": "amount",
+                        "data_type": "number",
+                        "total_records": 78,
+                        "sampled_records": 78,
+                        "truncated": false,
+                        "missing_count": 0,
+                        "missing_ratio": 0,
+                        "histogram": {
+                          "column_key": "c0",
+                          "column_name": "amount",
+                          "method": "freedman_diaconis",
+                          "bins": [
+                            {
+                              "from": 10,
+                              "to": 15,
+                              "count": 12
+                            }
+                          ]
+                        },
+                        "box_plot": {
+                          "column_key": "c0",
+                          "column_name": "amount",
+                          "q1": 13.25,
+                          "median": 17,
+                          "q3": 21,
+                          "whisker_low": 10,
+                          "whisker_high": 25,
+                          "outside_count": 1,
+                          "n": 78
+                        }
+                      },
+                      {
+                        "column_key": "c1",
+                        "column_name": "nhom",
+                        "data_type": "string",
+                        "total_records": 78,
+                        "sampled_records": 78,
+                        "truncated": false,
+                        "missing_count": 0,
+                        "missing_ratio": 0,
+                        "category": {
+                          "column_key": "c1",
+                          "column_name": "nhom",
+                          "top_n": 5,
+                          "items": [
+                            {
+                              "value": "A",
+                              "count": 13,
+                              "rate": 0.1667
+                            }
+                          ],
+                          "other": {
+                            "count": 13,
+                            "rate": 0.1667
+                          },
+                          "distinct_count": 6
+                        }
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Dataset khong ton tai hoac khong co cot nao khop `columns`"
           }
         },
         "security": [
@@ -4656,7 +5041,34 @@
         ],
         "responses": {
           "200": {
-            "description": "Thành công"
+            "description": "Kết quả phân tích mới nhất kèm mã job AI hiện hành nếu đã tạo.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "analysisId": {
+                      "type": "string"
+                    },
+                    "analysisRunId": {
+                      "type": "string"
+                    },
+                    "inputFingerprint": {
+                      "type": "string"
+                    },
+                    "jobId": {
+                      "type": "string",
+                      "description": "Mã AI job mới nhất để đọc trạng thái hoặc retry."
+                    },
+                    "pollUrl": {
+                      "type": "string",
+                      "description": "Đường dẫn hiện có để polling AI job."
+                    }
+                  },
+                  "additionalProperties": true
+                }
+              }
+            }
           }
         },
         "security": [
@@ -4665,6 +5077,169 @@
           }
         ],
         "summary": "ANALYSIS-03: Kết quả phân tích (DQ-05 có điều kiện + ma trận tương quan + VIF + nhận xét AI)",
+        "tags": [
+          "Analysis"
+        ]
+      }
+    },
+    "/api/v1/analyses/{analysisRunId}/evidence-samples": {
+      "get": {
+        "operationId": "listAnalysisEvidenceSamples",
+        "parameters": [
+          {
+            "name": "analysisRunId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "findingId",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "kind",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "enum": [
+                "missing",
+                "duplicate",
+                "invalid_type",
+                "outlier"
+              ],
+              "type": "string"
+            }
+          },
+          {
+            "name": "column",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "cursor",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Samples đã lưu; rowIndex bắt đầu từ 0 và không tính hàng tiêu đề.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "items",
+                    "meta"
+                  ],
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "required": [
+                          "findingId",
+                          "kind",
+                          "column",
+                          "rowIndex",
+                          "reason",
+                          "valueMasked"
+                        ],
+                        "properties": {
+                          "findingId": {
+                            "type": "string"
+                          },
+                          "kind": {
+                            "type": "string",
+                            "enum": [
+                              "missing",
+                              "duplicate",
+                              "invalid_type",
+                              "outlier"
+                            ]
+                          },
+                          "column": {
+                            "type": "string"
+                          },
+                          "rowIndex": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "description": "Zero-based index của bản ghi dữ liệu, không tính hàng tiêu đề."
+                          },
+                          "reason": {
+                            "type": "string",
+                            "nullable": true
+                          },
+                          "valueMasked": {
+                            "type": "string",
+                            "nullable": true,
+                            "description": "Giá trị đã che PII hoặc chuyển thành dạng mẫu; không bao giờ trả raw value."
+                          }
+                        }
+                      }
+                    },
+                    "meta": {
+                      "type": "object",
+                      "required": [
+                        "limit",
+                        "hasMore",
+                        "nextCursor"
+                      ],
+                      "properties": {
+                        "limit": {
+                          "type": "integer"
+                        },
+                        "hasMore": {
+                          "type": "boolean"
+                        },
+                        "nextCursor": {
+                          "type": "string",
+                          "nullable": true,
+                          "description": "Cursor dùng để lấy trang tiếp theo."
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Query hoặc findingId không hợp lệ"
+          },
+          "403": {
+            "description": "Không có quyền đọc Analysis"
+          },
+          "404": {
+            "description": "Không tìm thấy Analysis run"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "ANALYSIS-04: Xem evidence samples đã che PII của một finding",
         "tags": [
           "Analysis"
         ]
@@ -4744,6 +5319,9 @@
         "responses": {
           "200": {
             "description": "Thành công"
+          },
+          "404": {
+            "description": "Tắt khi NODE_ENV=production"
           }
         },
         "security": [
@@ -4751,7 +5329,7 @@
             "bearer": []
           }
         ],
-        "summary": "AI nội bộ: Gắn kết quả AI corr-v1 đã grounding vào analysis_result",
+        "summary": "AI nội bộ: Gắn kết quả AI corr-v1 đã grounding vào analysis_result (chỉ SYS-ADMIN, tắt ở production)",
         "tags": [
           "Analysis"
         ]
@@ -6023,174 +6601,6 @@
         "summary": "E4: Tổng quan một không gian làm việc",
         "tags": [
           "Overview"
-        ]
-      }
-    },
-    "/api/v1/analyses/{analysisRunId}/evidence-samples": {
-      "get": {
-        "operationId": "listAnalysisEvidenceSamples",
-        "parameters": [
-          {
-            "name": "analysisRunId",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "findingId",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "maxLength": 256
-            }
-          },
-          {
-            "name": "kind",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "enum": [
-                "missing",
-                "duplicate",
-                "invalid_type",
-                "outlier"
-              ]
-            }
-          },
-          {
-            "name": "column",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "maxLength": 256
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 1,
-              "maximum": 100,
-              "default": 20
-            }
-          },
-          {
-            "name": "cursor",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "pattern": "^[a-fA-F0-9]{24}$"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Samples already stored for the finding; rowIndex is zero-based.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "required": [
-                    "items",
-                    "meta"
-                  ],
-                  "properties": {
-                    "items": {
-                      "type": "array",
-                      "items": {
-                        "type": "object",
-                        "required": [
-                          "findingId",
-                          "kind",
-                          "column",
-                          "rowIndex",
-                          "reason",
-                          "valueMasked"
-                        ],
-                        "properties": {
-                          "findingId": {
-                            "type": "string"
-                          },
-                          "kind": {
-                            "type": "string",
-                            "enum": [
-                              "missing",
-                              "duplicate",
-                              "invalid_type",
-                              "outlier"
-                            ]
-                          },
-                          "column": {
-                            "type": "string"
-                          },
-                          "rowIndex": {
-                            "type": "integer",
-                            "minimum": 0,
-                            "description": "Zero-based index into data records; the header row is excluded."
-                          },
-                          "reason": {
-                            "type": "string",
-                            "nullable": true
-                          },
-                          "valueMasked": {
-                            "type": "string",
-                            "nullable": true,
-                            "description": "PII-masked or shape-only value; raw values are never returned."
-                          }
-                        }
-                      }
-                    },
-                    "meta": {
-                      "type": "object",
-                      "required": [
-                        "limit",
-                        "hasMore",
-                        "nextCursor"
-                      ],
-                      "properties": {
-                        "limit": {
-                          "type": "integer"
-                        },
-                        "hasMore": {
-                          "type": "boolean"
-                        },
-                        "nextCursor": {
-                          "type": "string",
-                          "nullable": true
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Invalid query or findingId"
-          },
-          "403": {
-            "description": "Read access to Analysis is required"
-          },
-          "404": {
-            "description": "Analysis run not found"
-          }
-        },
-        "security": [
-          {
-            "bearer": []
-          }
-        ],
-        "summary": "ANALYSIS-04: View PII-masked evidence samples for a finding",
-        "tags": [
-          "Analysis"
         ]
       }
     }

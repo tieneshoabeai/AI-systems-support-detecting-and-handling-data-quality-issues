@@ -179,12 +179,17 @@ export function LiveDatasetPanel({ project, overview = false, initialPreview, on
       let filters: NonNullable<RecordQuery['filters']> = []
       try {
         if (filter && selectedColumn) {
-          let value: unknown = filterValue
+          let value: NonNullable<RecordQuery['filters']>[number]['value'] = filterValue
           if (filter !== 'isEmpty' && filter !== 'isNotEmpty') {
             if (!filterValue.trim()) throw new Error('Hãy nhập giá trị lọc.')
             if (filter === 'between' || filter === 'in') {
-              value = JSON.parse(filterValue) as unknown
-              if (!Array.isArray(value) || !value.length || (filter === 'between' && value.length !== 2)) throw new Error('Nhập mảng JSON hợp lệ; khoảng cần đúng 2 giá trị.')
+              const parsed: unknown = JSON.parse(filterValue)
+              if (!Array.isArray(parsed) || !parsed.length || (filter === 'between' && parsed.length !== 2)
+                || !parsed.every((item: unknown): item is string | number | boolean =>
+                  typeof item === 'string' || typeof item === 'boolean' || (typeof item === 'number' && Number.isFinite(item)))) {
+                throw new Error('Nhập mảng JSON gồm chuỗi, số hoặc true/false; khoảng cần đúng 2 giá trị.')
+              }
+              value = parsed
             } else if (columns.find(c => c.key === selectedColumn)?.dataType === 'number') {
               value = Number(filterValue)
               if (!Number.isFinite(value)) throw new Error('Giá trị lọc phải là số hợp lệ.')

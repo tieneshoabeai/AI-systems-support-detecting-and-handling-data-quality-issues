@@ -733,6 +733,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/analyses/{analysisRunId}/evidence-samples": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ANALYSIS-04: Xem evidence samples đã che PII của một finding */
+        get: operations["listAnalysisEvidenceSamples"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/analysis/jobs/{jobId}": {
         parameters: {
             query?: never;
@@ -776,7 +793,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** AI nội bộ: Gắn kết quả AI corr-v1 đã grounding vào analysis_result */
+        /** AI nội bộ: Gắn kết quả AI corr-v1 đã grounding vào analysis_result (chỉ SYS-ADMIN, tắt ở production) */
         post: operations["ingestAiResult"];
         delete?: never;
         options?: never;
@@ -1153,23 +1170,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/analyses/{analysisRunId}/evidence-samples": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** ANALYSIS-04: View PII-masked evidence samples for a finding */
-        get: operations["listAnalysisEvidenceSamples"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1320,27 +1320,12 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Kết quả phân tích mới nhất kèm mã job AI hiện hành nếu đã tạo. */
+            /** @description Thành công */
             200: {
                 headers: {
                     [name: string]: unknown;
                 };
-                content: {
-                    "application/json": {
-                        analysisId?: string;
-                        analysisRunId?: string;
-                        inputFingerprint?: string;
-                        /** @description Mã AI job mới nhất để đọc trạng thái hoặc retry. */
-                        jobId?: string;
-                        /** @description Đường dẫn hiện có để polling AI job. */
-                        pollUrl?: string;
-                        aiCorrelationAssessment?: {
-                            [key: string]: unknown;
-                        };
-                    } & {
-                        [key: string]: unknown;
-                    };
-                };
+                content?: never;
             };
         };
     };
@@ -3772,7 +3757,7 @@ export interface operations {
                         column: string;
                         /** @enum {string} */
                         operator: "equals" | "notEquals" | "contains" | "notContains" | "startsWith" | "endsWith" | "greaterThan" | "greaterThanOrEqual" | "lessThan" | "lessThanOrEqual" | "between" | "in" | "isEmpty" | "isNotEmpty";
-                        value?: unknown;
+                        value?: (string | number | boolean) | (string | number | boolean)[];
                     }[];
                     /** @default [] */
                     sort?: {
@@ -3839,8 +3824,184 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Thanh cong */
+            /** @description Số liệu biểu đồ của từng cột (một phần tử cho mỗi cột được chọn) */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "success": true,
+                     *       "data": {
+                     *         "charts": [
+                     *           {
+                     *             "column_key": "c0",
+                     *             "column_name": "amount",
+                     *             "data_type": "number",
+                     *             "total_records": 78,
+                     *             "sampled_records": 78,
+                     *             "truncated": false,
+                     *             "missing_count": 0,
+                     *             "missing_ratio": 0,
+                     *             "histogram": {
+                     *               "column_key": "c0",
+                     *               "column_name": "amount",
+                     *               "method": "freedman_diaconis",
+                     *               "bins": [
+                     *                 {
+                     *                   "from": 10,
+                     *                   "to": 15,
+                     *                   "count": 12
+                     *                 }
+                     *               ]
+                     *             },
+                     *             "box_plot": {
+                     *               "column_key": "c0",
+                     *               "column_name": "amount",
+                     *               "q1": 13.25,
+                     *               "median": 17,
+                     *               "q3": 21,
+                     *               "whisker_low": 10,
+                     *               "whisker_high": 25,
+                     *               "outside_count": 1,
+                     *               "n": 78
+                     *             }
+                     *           },
+                     *           {
+                     *             "column_key": "c1",
+                     *             "column_name": "nhom",
+                     *             "data_type": "string",
+                     *             "total_records": 78,
+                     *             "sampled_records": 78,
+                     *             "truncated": false,
+                     *             "missing_count": 0,
+                     *             "missing_ratio": 0,
+                     *             "category": {
+                     *               "column_key": "c1",
+                     *               "column_name": "nhom",
+                     *               "top_n": 5,
+                     *               "items": [
+                     *                 {
+                     *                   "value": "A",
+                     *                   "count": 13,
+                     *                   "rate": 0.1667
+                     *                 }
+                     *               ],
+                     *               "other": {
+                     *                 "count": 13,
+                     *                 "rate": 0.1667
+                     *               },
+                     *               "distinct_count": 6
+                     *             }
+                     *           }
+                     *         ]
+                     *       }
+                     *     }
+                     */
+                    "application/json": {
+                        /** @enum {boolean} */
+                        success: true;
+                        data: {
+                            /** @description Một phần tử cho mỗi cột (không phải 3 mảng tách biệt). */
+                            charts: {
+                                /** @description Key ổn định của cột (vd "c3"). */
+                                column_key: string;
+                                /** @description Tên hiển thị của cột. */
+                                column_name: string;
+                                /**
+                                 * @description Kiểu dữ liệu đã suy luận của cột.
+                                 * @enum {string}
+                                 */
+                                data_type: "string" | "number" | "boolean" | "date";
+                                /** @description Tổng số dòng toàn bộ dataset. */
+                                total_records: number;
+                                /** @description Số dòng thực sự đọc để tính (bị giới hạn bởi `max_rows`). */
+                                sampled_records: number;
+                                /** @description `true` khi số liệu được tính trên **mẫu** chứ không phải toàn bộ dataset. */
+                                truncated: boolean;
+                                /** @description Số giá trị thiếu trong mẫu đã đọc. */
+                                missing_count: number;
+                                /** @description `missing_count / sampled_records` (không làm tròn). */
+                                missing_ratio: number;
+                                /** @description Chỉ có với cột `number`. */
+                                histogram?: {
+                                    /** @description Key ổn định của cột (vd "c3"). */
+                                    column_key: string;
+                                    /** @description Tên hiển thị của cột. */
+                                    column_name: string;
+                                    /**
+                                     * @description Cách chọn số bin: `freedman_diaconis` (2·IQR·n^(-1/3)), `sturges` (ceil(log2 n)+1) khi IQR = 0, `single_value` khi cột chỉ có một giá trị.
+                                     * @enum {string}
+                                     */
+                                    method: "freedman_diaconis" | "sturges" | "single_value";
+                                    /** @description Các bin đã sắp xếp tăng dần; tối đa 50 bin. */
+                                    bins: {
+                                        /** @description Cận trái của bin (số thực). */
+                                        from: number;
+                                        /** @description Cận phải của bin (số thực). */
+                                        to: number;
+                                        /** @description Số giá trị rơi vào bin này. */
+                                        count: number;
+                                    }[];
+                                };
+                                /** @description Chỉ có với cột `number`. */
+                                box_plot?: {
+                                    /** @description Key ổn định của cột (vd "c3"). */
+                                    column_key: string;
+                                    /** @description Tên hiển thị của cột. */
+                                    column_name: string;
+                                    /** @description Tứ phân vị 1 (nội suy type 7). */
+                                    q1: number;
+                                    /** @description Trung vị (nội suy type 7). */
+                                    median: number;
+                                    /** @description Tứ phân vị 3 (nội suy type 7). */
+                                    q3: number;
+                                    /** @description Râu dưới: giá trị nhỏ nhất còn nằm trong rào IQR 1,5×. */
+                                    whisker_low: number;
+                                    /** @description Râu trên: giá trị lớn nhất còn nằm trong rào IQR 1,5×. */
+                                    whisker_high: number;
+                                    /** @description Số giá trị nằm ngoài rào — **không** mặc định là lỗi dữ liệu. */
+                                    outside_count: number;
+                                    /** @description Số quan sát số hữu ích đã dùng để tính. */
+                                    n: number;
+                                };
+                                /** @description Chỉ có với cột `string` / `boolean`. */
+                                category?: {
+                                    /** @description Key ổn định của cột (vd "c3"). */
+                                    column_key: string;
+                                    /** @description Tên hiển thị của cột. */
+                                    column_name: string;
+                                    /** @description Số nhóm tối đa được trả về (theo `top_n` của request). */
+                                    top_n: number;
+                                    /** @description Các nhóm phổ biến nhất, đã sắp xếp giảm dần theo count. */
+                                    items: {
+                                        /** @description Giá trị của nhóm (đã chuẩn hoá sang chuỗi). */
+                                        value: string;
+                                        /** @description Số bản ghi thuộc nhóm này. */
+                                        count: number;
+                                        /** @description Tỷ trọng = count / (số giá trị không thiếu), làm tròn 4 chữ số thập phân. */
+                                        rate: number;
+                                    }[];
+                                    /** @description Nhóm "các giá trị còn lại" — `null` khi không có giá trị nào ngoài Top N. */
+                                    other: {
+                                        /** @description Số bản ghi còn lại ngoài Top N. */
+                                        count: number;
+                                        /** @description Tỷ trọng của nhóm "còn lại". */
+                                        rate: number;
+                                    } | null;
+                                    /** @description Tổng số giá trị khác nhau (không tính rỗng). */
+                                    distinct_count: number;
+                                    /** @description `true` khi cột bị đánh dấu PII ⇒ **không** trả giá trị thô; chỉ có `distinct_count` và thống kê thiếu. `items` sẽ là mảng rỗng. */
+                                    masked?: boolean;
+                                };
+                            }[];
+                        };
+                    };
+                };
+            };
+            /** @description Dataset khong ton tai hoac khong co cot nao khop `columns` */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3898,8 +4059,87 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Thành công */
+            /** @description Kết quả phân tích mới nhất kèm mã job AI hiện hành nếu đã tạo. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        analysisId?: string;
+                        analysisRunId?: string;
+                        inputFingerprint?: string;
+                        /** @description Mã AI job mới nhất để đọc trạng thái hoặc retry. */
+                        jobId?: string;
+                        /** @description Đường dẫn hiện có để polling AI job. */
+                        pollUrl?: string;
+                    } & {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+        };
+    };
+    listAnalysisEvidenceSamples: {
+        parameters: {
+            query?: {
+                findingId?: string;
+                kind?: "missing" | "duplicate" | "invalid_type" | "outlier";
+                column?: string;
+                limit?: number;
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                analysisRunId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Samples đã lưu; rowIndex bắt đầu từ 0 và không tính hàng tiêu đề. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            findingId: string;
+                            /** @enum {string} */
+                            kind: "missing" | "duplicate" | "invalid_type" | "outlier";
+                            column: string;
+                            /** @description Zero-based index của bản ghi dữ liệu, không tính hàng tiêu đề. */
+                            rowIndex: number;
+                            reason: string | null;
+                            /** @description Giá trị đã che PII hoặc chuyển thành dạng mẫu; không bao giờ trả raw value. */
+                            valueMasked: string | null;
+                        }[];
+                        meta: {
+                            limit: number;
+                            hasMore: boolean;
+                            /** @description Cursor dùng để lấy trang tiếp theo. */
+                            nextCursor: string | null;
+                        };
+                    };
+                };
+            };
+            /** @description Query hoặc findingId không hợp lệ */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Không có quyền đọc Analysis */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Không tìm thấy Analysis run */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -3960,6 +4200,13 @@ export interface operations {
         responses: {
             /** @description Thành công */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Tắt khi NODE_ENV=production */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -4605,72 +4852,6 @@ export interface operations {
                 content?: never;
             };
             /** @description Không tìm thấy không gian làm việc */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-        };
-    };
-    listAnalysisEvidenceSamples: {
-        parameters: {
-            query?: {
-                findingId?: string;
-                kind?: "missing" | "duplicate" | "invalid_type" | "outlier";
-                column?: string;
-                limit?: number;
-                cursor?: string;
-            };
-            header?: never;
-            path: {
-                analysisRunId: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Samples already stored for the finding; rowIndex is zero-based. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items: {
-                            findingId: string;
-                            /** @enum {string} */
-                            kind: "missing" | "duplicate" | "invalid_type" | "outlier";
-                            column: string;
-                            /** @description Zero-based index into data records; the header row is excluded. */
-                            rowIndex: number;
-                            reason: string | null;
-                            /** @description PII-masked or shape-only value; raw values are never returned. */
-                            valueMasked: string | null;
-                        }[];
-                        meta: {
-                            limit: number;
-                            hasMore: boolean;
-                            nextCursor: string | null;
-                        };
-                    };
-                };
-            };
-            /** @description Invalid query or findingId */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Read access to Analysis is required */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            /** @description Analysis run not found */
             404: {
                 headers: {
                     [name: string]: unknown;

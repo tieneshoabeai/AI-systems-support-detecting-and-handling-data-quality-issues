@@ -2,8 +2,8 @@ import type { ApiClient, ApiResponseWithStatus } from '../../types/api/api.types
 import { ApiError } from '../../lib/api-error'
 import type { SavedAnalysisResult } from '../management/management.types'
 import type {
-  getAnalysesByAnalysisRunIdEvidenceSamplesParamsQuery,
-  getAnalysesByAnalysisRunIdEvidenceSamplesResponse200Content,
+  getAnalysesByAnalysisRunIdAnalysisEvidenceSamplesParamsQuery,
+  getAnalysesByAnalysisRunIdAnalysisEvidenceSamplesResponse200Content,
   postProjectsByProjectIdRunAnalysisRequestBody,
 } from '../../types/services-type/analysis'
 import type {
@@ -18,8 +18,8 @@ export type RunAnalysisInput = postProjectsByProjectIdRunAnalysisRequestBody
 export type CreateFeedbackInput = postAnalysesByAnalysisIdRunFeedbackRequestBody
 export type UpdateFeedbackInput = patchFeedbackByIdMineRequestBody
 export type FeedbackQuery = getAnalysesByAnalysisIdRunFeedbackParamsQuery
-export type EvidenceSamplesQuery = getAnalysesByAnalysisRunIdEvidenceSamplesParamsQuery
-export type EvidenceSamplesPage = getAnalysesByAnalysisRunIdEvidenceSamplesResponse200Content
+export type EvidenceSamplesQuery = getAnalysesByAnalysisRunIdAnalysisEvidenceSamplesParamsQuery
+export type EvidenceSamplesPage = getAnalysesByAnalysisRunIdAnalysisEvidenceSamplesResponse200Content
 export type EvidenceSample = EvidenceSamplesPage['items'][number]
 export type EvidenceSampleKind = EvidenceSample['kind']
 
