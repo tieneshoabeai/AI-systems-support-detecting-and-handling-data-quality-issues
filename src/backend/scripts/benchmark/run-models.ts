@@ -16,7 +16,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { extractJsonObject } from '../../src/modules/analysis/application/ports/ai-inference.port';
+import { extractJsonObject } from '../../src/modules/analysis/analysis.types';
 import { generateGoldSet, describeGoldSet, type GoldSample } from './gold-set';
 import {
   CANDIDATES,
@@ -34,6 +34,16 @@ import { evaluateRamStatus, readEngineRssBytes } from './ram-guard';
 import { postJson } from './http-client';
 import { aggregate, scoreSample, type InferenceOutcome, type ScoredSample } from './scorer';
 import { judgeExplanations, resolveJudgeModel } from './judge';
+import { isInfraError } from './infra-error';
+
+
+
+
+
+
+
+
+
 
 const args = parseArgs(process.argv.slice(2));
 
@@ -187,7 +197,7 @@ function sleep(ms: number): Promise<void> {
  * Engine bị OOM-killer giết ⇒ socket đóng đột ngột (`socket hang up` /
  * `ECONNRESET`). Đây **không phải** lỗi model ⇒ không tính vào `failure_rate`.
  */
-import { isInfraError } from './infra-error';
+
 
 export { isInfraError };
 

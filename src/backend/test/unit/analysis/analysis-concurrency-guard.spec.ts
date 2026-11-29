@@ -14,7 +14,7 @@ import {
   DEFAULT_ANALYSIS_MAX_CONCURRENCY,
   MAX_ANALYSIS_CONCURRENCY_CEILING,
   resolveAnalysisMaxConcurrency,
-} from '../../../src/modules/analysis/application/analysis-limit.util';
+} from '../../../src/modules/analysis/analysis-limit.util';
 import { ERROR_CODES } from '../../../src/shared/domain/errors/error-codes';
 
 // ── resolveAnalysisMaxConcurrency ───────────────────────────────────────────

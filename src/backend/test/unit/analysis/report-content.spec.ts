@@ -8,13 +8,13 @@
  *   4. Bằng chứng đã che PII (chỉ in `valueMasked`).
  *   5. Không có kết quả phân tích → dừng ở mục 4, không crash.
  */
-import { buildReportSections } from '../../../src/modules/analysis/application/report-content.util';
-import type { PdfTable } from '../../../src/modules/analysis/application/pdf-builder.util';
+import { buildReportSections } from '../../../src/modules/analysis/report-content.util';
+import type { PdfTable } from '../../../src/modules/analysis/pdf-builder.util';
 import type {
   AnalysisResultRecord,
   CellEvidenceRecord,
   ProjectSaveRecord,
-} from '../../../src/modules/analysis/domain/ports/analysis.repository.port';
+} from '../../../src/modules/analysis/analysis.types';
 
 // ── Helpers ─────────────────────────────────────────────────────────────────
 

@@ -3,11 +3,12 @@
  * Viết theo hành vi **hiện hành** của handler (không dựa trên test logic cũ).
  * Quy tắc: Phần 9 v6 mục 3.13 (K1, K5) · Phần 12 v14 mục 3.23 (K2–K4) · Phần 8 v13 mục 3.20.
  */
-import { RunAnalysisHandler } from '../../../src/modules/analysis/application/commands/run-analysis.handler';
-import { CreateSummaryHandler } from '../../../src/modules/analysis/application/commands/create-summary.handler';
-import { AiWorkerService } from '../../../src/modules/analysis/application/services/ai-worker.service';
-import { ReportWorkerService } from '../../../src/modules/analysis/application/report-worker.service';
-import { evaluateImbalance } from '../../../src/modules/analysis/domain/stats.util';
+import { AnalysisService } from '../../../src/modules/analysis/analysis.service';
+import { AnalysisReportService } from '../../../src/modules/analysis/analysis-report.service';
+import { AiWorkerService } from '../../../src/modules/analysis/ai-worker.service';
+import { ReportWorkerService } from '../../../src/modules/analysis/report-worker.service';
+import { evaluateImbalance } from '../../../src/modules/analysis/stats.util';
+import { makeService } from '../../helpers/make-service';
 
 const P = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const WS = 'cccccccccccccccccccccccc';
@@ -48,8 +49,8 @@ async function runOn(cols: ReturnType<typeof col>[], props: Record<string, unkno
     findById: jest.fn(async () => ({ id: DS, columns: cols })),
   };
   const recs = { listAllRecords: jest.fn(async () => records) };
-  const h = new RunAnalysisHandler(projects() as never, ds as never, repo as never, recs as never, undefined as never, config() as never, undefined as never);
-  await h.execute(P, { correlation_method: 'pearson', outlier_method: 'iqr', top_n: 50 }, 'u1');
+  const h = new AnalysisService(projects() as never, ds as never, repo as never, recs as never, undefined as never, config() as never, undefined as never);
+  await h.runAnalysis(P, { correlation_method: 'pearson', outlier_method: 'iqr', top_n: 50 }, 'u1');
   return repo.saveResult.mock.calls[0]?.[0] as {
     dq_summary: { duplicateRowCount: number; columns: { column: string; missingCount: number; invalidCount: number }[] };
     correlationMatrix: { columns: string[]; excludedColumns: { column: string; reason: string }[] };
@@ -73,7 +74,7 @@ describe('AK-01 / AK-02 (K1): worker AI thử lại khi AI trả không phải J
     const ingestHandler = { execute: jest.fn(async () => ({ status: 'failed' })) };
     const inference = { complete: jest.fn(async () => ({ text: 'khong phai json', modelId: null, durationMs: 1 })) };
     const guard = { check: jest.fn(), canAcceptAiJob: jest.fn(() => true), blockReason: jest.fn(() => null) };
-    const worker = new AiWorkerService(repo as never, promptHandler as never, ingestHandler as never, inference as never, config({ AI_MAX_RETRIES: 2 }) as never, guard as never);
+    const worker = new AiWorkerService(repo as never, { buildPromptForJob: promptHandler.execute, ingestAiResult: ingestHandler.execute } as never, inference as never, config({ AI_MAX_RETRIES: 2 }) as never, guard as never);
     const processJob = (id: string) => (worker as unknown as { processJob(id: string): Promise<void> }).processJob(id);
     return { repo, ingestHandler, processJob };
   }
@@ -138,7 +139,7 @@ describe('AK-05 (K3): mức DQ-04 trong Tổng kết theo outlierBreakdown', () 
       createSave: jest.fn(async (d: Record<string, unknown>) => ({ id: 's1', ...d })),
       markSavesStale: jest.fn(async () => undefined),
     };
-    const out = await new CreateSummaryHandler(projects() as never, repo as never).execute(P);
+    const out = await makeService(AnalysisReportService, { projects: projects(), analysisRepository: repo }).createSummary(P);
     const issues = (out.summary as { issues: { dq: string; severity: string }[] }).issues;
     return issues.find((i) => i.dq === 'DQ-04')?.severity;
   };

@@ -8,15 +8,27 @@
  * (vai tro cot, che PII theo vai tro, mau o loi, duong cheo, PDF tam giac tren).
  * Mock noi bo, khong qua HTTP/CASL.
  */
-import { RemovedServicePlaceholder as ProjectAccessService } from './legacy-analysis-facade';
-import { RemovedServicePlaceholder as StalenessService } from './legacy-analysis-facade';
-import { LegacyAnalysisService as AnalysisService } from './legacy-analysis-facade';
-import { buildReportSections } from '../../../../src/modules/analysis/application/report-content.util';
-import { inferColumnRoles, nameTokens } from '../../../../src/modules/analysis/domain/column-role.util';
-import { maskForAi, toShapePattern } from '../../../../src/modules/analysis/domain/pii-mask.util';
-import { buildCorrV1Prompt, upperTriangleCells, type CorrCell } from '../../../../src/modules/analysis/domain/ai-grounding.util';
-import { computeInputFingerprint, type ResolvedRunConfig } from '../../../../src/modules/analysis/domain/input-fingerprint.util';
-import type { AnalysisResultRecord, AnalysisRunRecord } from '../../../../src/modules/analysis/domain/ports/analysis.repository.port';
+import {
+  RemovedServicePlaceholder as ProjectAccessService,
+  RemovedServicePlaceholder as StalenessService,
+  LegacyAnalysisService as AnalysisService,
+} from './legacy-analysis-facade';
+import { buildReportSections } from '../../../../src/modules/analysis/report-content.util';
+import { inferColumnRoles, nameTokens } from '../../../../src/modules/analysis/column-role.util';
+import { maskForAi, toShapePattern } from '../../../../src/modules/analysis/pii-mask.util';
+import {
+  buildCorrV1Prompt,
+  upperTriangleCells,
+  type CorrCell,
+} from '../../../../src/modules/analysis/ai-grounding.util';
+import {
+  computeInputFingerprint,
+  type ResolvedRunConfig,
+} from '../../../../src/modules/analysis/input-fingerprint.util';
+import type {
+  AnalysisResultRecord,
+  AnalysisRunRecord,
+} from '../../../../src/modules/analysis/analysis.types';
 
 const P = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const WS = 'cccccccccccccccccccccccc';

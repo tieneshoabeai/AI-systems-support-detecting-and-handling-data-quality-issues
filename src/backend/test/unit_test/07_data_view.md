@@ -2,7 +2,7 @@
 
 - Ngày lập: 2026-11-16.
 - Loại: Checklist unit test và ca hồi quy.
-- Nguồn (tương đối với `src/backend/src/`): modules/data-view/application; modules/data-view/domain; modules/datasets/infrastructure/persistence/record-query.repository.ts.
+- Nguồn (tương đối với `src/backend/src/`): modules/data-view (phẳng: data-view.service.ts, data-view.types.ts); modules/datasets/record-query.repository.ts.
 - Cô lập dependency: record-query/dataset ports; model stub khi kiểm tra query builder.
 - Mỗi dòng là một nhóm ca; dấu `/` hoặc danh sách giá trị phải triển khai thành các ca riêng, không chỉ chọn một đại diện.
 - Cập nhật 2026-11-24 (Phần 13 v15 mục 3.28): 12/21 nhóm đã phủ (`[x]`); còn mở VIEW-002, 003, 008, 009, 011, 014, 016, 019, 020.

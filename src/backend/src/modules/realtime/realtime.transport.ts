@@ -1,13 +1,11 @@
 /**
  * REALTIME — Port (driven) cho tầng truyền tải.
  *
- * Lý do tồn tại: `application/` KHÔNG được biết tới `socket.io` (thư viện hạ tầng).
- * Application chỉ nói "đẩy envelope này tới room X"; adapter ở `infrastructure/`
- * lo phần gắn driver (Socket.IO server) và thực thi emit.
+ * Lý do tồn tại: `RealtimeService` KHÔNG được biết tới `socket.io` (thư viện hạ tầng).
+ * `RealtimeService` chỉ nói "đẩy envelope này tới room X"; `SocketIoRealtimeTransport`
+ * (`socket-io-realtime.transport.ts`) lo phần gắn driver (Socket.IO server) và thực thi emit.
  *
- * Dependency Rule: domain (contract) ← application (consumer) ← infrastructure (adapter).
- *
- * Lưu ý CA11: `domain/` chỉ được import `shared/` ở tầng thuần
+ * Lưu ý CA11: file contract này chỉ import `shared/` ở tầng thuần
  * (`shared/domain/`) — vì vậy envelope được import từ
  * `shared/domain/utils/realtime-events.ts` chứ không phải `shared/application/ports/`.
  */
@@ -35,7 +33,7 @@ export interface RealtimeTransportPort {
   /**
    * Gắn driver (Socket.IO server) vào transport.
    *
-   * Hợp đồng dùng `unknown` vì tầng Domain không được biết tới kiểu `Server`
+   * Hợp đồng dùng `unknown` để file contract không phụ thuộc kiểu `Server`
    * của `socket.io` (thư viện hạ tầng). Adapter hiện thực với kiểu cụ thể
    * hơn (`attachServer(server: Server)`) — TypeScript chấp nhận contravariance
    * lỏng cho method, nên vẫn hiện thực được interface này.

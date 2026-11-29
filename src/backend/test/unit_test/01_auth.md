@@ -2,7 +2,7 @@
 
 - Ngày lập: 2026-11-16.
 - Loại: Checklist unit test và ca hồi quy.
-- Nguồn (tương đối với `src/backend/src/`): modules/auth/application; modules/auth/domain; modules/auth/infrastructure/security; modules/auth/infrastructure/auth/jwt.strategy.ts.
+- Nguồn (tương đối với `src/backend/src/`): modules/auth (phẳng: auth.service.ts, auth.types.ts, *.adapter.ts, jwt.strategy.ts).
 - Cô lập dependency: user lookup, session port, hasher, token issuer, Google OAuth, outbox; cố định thời gian và random.
 - Mỗi dòng là một nhóm ca; dấu `/` hoặc danh sách giá trị phải triển khai thành các ca riêng, không chỉ chọn một đại diện. Tất cả chưa thực thi.
 - P0: quyền/dữ liệu/trạng thái cốt lõi; P1: logic và biên quan trọng. `RISK`/`GAP`/`OPEN` không phải khẳng định đã có lỗi được tái hiện.

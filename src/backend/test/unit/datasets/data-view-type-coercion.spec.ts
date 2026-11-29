@@ -21,7 +21,7 @@ import {
   isBlankValue,
   isNumericValue,
   toNumberOrNull,
-} from '../../../src/modules/datasets/domain/value-objects/value-coercion.vo';
+} from '../../../src/modules/datasets/value-coercion.util';
 
 describe('Lop 1 - quy tac ep kieu (value-coercion.vo)', () => {
   describe('coerceNumber', () => {

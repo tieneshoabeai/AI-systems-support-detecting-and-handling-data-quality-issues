@@ -15,7 +15,7 @@
  *   - `storageKeyForDataset` sinh key đúng quy ước `raw_files/{id}.csv`.
  */
 import { createCliStorage } from '../../../scripts/lib/cli-storage';
-import { storageKeyForDataset } from '../../../src/modules/datasets/domain/value-objects/dataset-limits.vo';
+import { storageKeyForDataset } from '../../../src/modules/datasets/datasets.types';
 import * as path from 'path';
 
 describe('CLI Storage (scripts/lib/cli-storage)', () => {

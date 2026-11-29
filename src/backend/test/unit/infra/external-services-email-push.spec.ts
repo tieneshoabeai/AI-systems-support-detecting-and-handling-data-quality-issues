@@ -1,11 +1,21 @@
+import { PASSWORD_HASHER_PORT } from '../../../src/modules/auth/auth.types';
+import { AUTH_SESSION_PORT } from '../../../src/modules/auth/auth.types';
+import { AUTH_SESSION_POLICY_PORT } from '../../../src/modules/auth/auth.types';
+import { AUTH_TOKEN_ISSUER_PORT } from '../../../src/modules/auth/auth.types';
+import { GOOGLE_OAUTH_PORT } from '../../../src/modules/auth/auth.types';
+import { stubProviders } from '../../helpers/make-service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import { EMAIL_SENDER_PORT } from '../../../src/shared/application/ports/email.port';
 import { PUSH_SENDER_PORT } from '../../../src/shared/application/ports/push.port';
 import { RateLimitExceededError } from '../../../src/shared/domain/errors';
 import { httpStatusForErrorCode } from '../../../src/shared/interfaces/errors/error-http-mapping';
-import { SmtpEmailSenderAdapter } from '../../../src/shared/infrastructure/adapters/smtp-email-sender.adapter';
-import { NtfyPushSenderAdapter } from '../../../src/shared/infrastructure/adapters/ntfy-push-sender.adapter';
+import {
+  SmtpEmailSenderAdapter,
+} from '../../../src/shared/infrastructure/adapters/smtp-email-sender.adapter';
+import {
+  NtfyPushSenderAdapter,
+} from '../../../src/shared/infrastructure/adapters/ntfy-push-sender.adapter';
 import {
   analysisCompletedTemplate,
   analysisFailedTemplate,
@@ -22,11 +32,15 @@ import {
   buildNotificationEmail,
   type NotificationEmailContext,
 } from '../../../src/modules/notifications/notification-email.mapper';
-import { NotificationsService as DispatchHandler } from '../../../src/modules/notifications/notifications.service';
-import { ForgotPasswordHandler } from '../../../src/modules/auth/application/commands/forgot-password.handler';
-import { AUTH_USER_LOOKUP_PORT } from '../../../src/modules/auth/domain/ports/auth-session.port';
-import { USER_REPOSITORY_PORT } from '../../../src/modules/users/domain/ports/user.repository.port';
-import { NOTIFICATION_REPOSITORY_PORT } from '../../../src/modules/notifications/notifications.types';
+import {
+  NotificationsService as DispatchHandler,
+} from '../../../src/modules/notifications/notifications.service';
+import { AuthService } from '../../../src/modules/auth/auth.service';
+import { AUTH_USER_LOOKUP_PORT } from '../../../src/modules/auth/auth.types';
+import { USER_REPOSITORY_PORT } from '../../../src/modules/users/users.types';
+import {
+  NOTIFICATION_REPOSITORY_PORT,
+} from '../../../src/modules/notifications/notifications.types';
 
 /**
  * Nhóm 1–3 — Email (SMTP), Push (ntfy) và tích hợp vào luồng Auth/Notification.
@@ -292,7 +306,7 @@ describe('DispatchHandler — kênh email & push', () => {
 // ── Tích hợp: ForgotPasswordHandler gửi OTP qua email ─────────────────────
 
 describe('ForgotPasswordHandler — gửi OTP qua email', () => {
-  let handler: ForgotPasswordHandler;
+  let handler: AuthService;
   let email: { isConfigured: jest.Mock; send: jest.Mock };
   let users: {
     findByEmailWithResetSecret: jest.Mock;
@@ -313,17 +327,18 @@ describe('ForgotPasswordHandler — gửi OTP qua email', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        ForgotPasswordHandler,
+        ...stubProviders(AUTH_USER_LOOKUP_PORT, PASSWORD_HASHER_PORT, AUTH_SESSION_PORT, AUTH_SESSION_POLICY_PORT, AUTH_TOKEN_ISSUER_PORT, GOOGLE_OAUTH_PORT),
+        AuthService,
         { provide: AUTH_USER_LOOKUP_PORT, useValue: users },
         { provide: EMAIL_SENDER_PORT, useValue: email },
       ],
     }).compile();
 
-    handler = module.get<ForgotPasswordHandler>(ForgotPasswordHandler);
+    handler = module.get<AuthService>(AuthService);
   });
 
   it('email tồn tại -> sinh OTP, lưu hash, gửi email', async () => {
-    const res = await handler.execute('user@gmail.com');
+    const res = await handler.forgotPassword('user@gmail.com');
 
     expect(res.message).toContain('OTP');
     expect(users.setPasswordResetOtp).toHaveBeenCalledTimes(1);
@@ -347,7 +362,7 @@ describe('ForgotPasswordHandler — gửi OTP qua email', () => {
   it('email KHÔNG tồn tại -> không gửi email, trả thông báo trung tính', async () => {
     users.findByEmailWithResetSecret.mockResolvedValue(null);
 
-    const res = await handler.execute('khongco@gmail.com');
+    const res = await handler.forgotPassword('khongco@gmail.com');
 
     expect(res.message).toContain('OTP');
     expect(email.send).not.toHaveBeenCalled();
@@ -357,7 +372,7 @@ describe('ForgotPasswordHandler — gửi OTP qua email', () => {
   it('chưa cấu hình SMTP -> vẫn lưu OTP, không ném lỗi', async () => {
     email.isConfigured.mockReturnValue(false);
 
-    const res = await handler.execute('user@gmail.com');
+    const res = await handler.forgotPassword('user@gmail.com');
 
     expect(res.message).toContain('OTP');
     expect(users.setPasswordResetOtp).toHaveBeenCalledTimes(1);
@@ -372,11 +387,11 @@ describe('ForgotPasswordHandler — gửi OTP qua email', () => {
       windowStart: new Date(),
     });
 
-    await expect(handler.execute('user@gmail.com')).rejects.toMatchObject({
+    await expect(handler.forgotPassword('user@gmail.com')).rejects.toMatchObject({
       code: 'LIMIT_EXCEEDED',
     });
     // HTTP status không nằm trên lỗi nghiệp vụ — nó do lớp Error Mapping quyết định.
-    await expect(handler.execute('user@gmail.com')).rejects.toBeInstanceOf(
+    await expect(handler.forgotPassword('user@gmail.com')).rejects.toBeInstanceOf(
       RateLimitExceededError,
     );
     expect(httpStatusForErrorCode('LIMIT_EXCEEDED')).toBe(429);

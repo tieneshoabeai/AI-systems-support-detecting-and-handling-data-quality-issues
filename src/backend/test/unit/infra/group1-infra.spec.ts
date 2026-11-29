@@ -8,12 +8,23 @@
  * (skip) — để chạy được trên CI không cài Redis.
  */
 import { ConfigService } from '@nestjs/config';
-import { InProcessEventPublisher } from '../../../src/shared/infrastructure/events/in-process-event.publisher';
-import { HybridEventPublisher } from '../../../src/shared/infrastructure/events/hybrid-event.publisher';
-import { KafkaEventPublisher } from '../../../src/shared/infrastructure/events/kafka-event.publisher';
-import { useRedisAdapterIfConfigured, closeRedisIoAdapterClients } from '../../../src/shared/infrastructure/adapters/redis-io.adapter';
-import { buildReportPdfAsync } from '../../../src/modules/analysis/application/pdf-builder.util';
-import type { DomainEventEnvelope } from '../../../src/shared/application/ports/event-publisher.port';
+import {
+  InProcessEventPublisher,
+} from '../../../src/shared/infrastructure/events/in-process-event.publisher';
+import {
+  HybridEventPublisher,
+} from '../../../src/shared/infrastructure/events/hybrid-event.publisher';
+import {
+  KafkaEventPublisher,
+} from '../../../src/shared/infrastructure/events/kafka-event.publisher';
+import {
+  useRedisAdapterIfConfigured,
+  closeRedisIoAdapterClients,
+} from '../../../src/shared/infrastructure/adapters/redis-io.adapter';
+import { buildReportPdfAsync } from '../../../src/modules/analysis/pdf-builder.util';
+import type {
+  DomainEventEnvelope,
+} from '../../../src/shared/application/ports/event-publisher.port';
 
 // Phần 13 v17 VAT-08: mặc định dùng Redis test của docker-compose.test.yml (cổng 6380).
 const REDIS_URL = (process.env.REDIS_URL || process.env.TEST_REDIS_URL || 'redis://127.0.0.1:6380').trim();

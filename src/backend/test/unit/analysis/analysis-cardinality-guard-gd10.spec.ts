@@ -11,7 +11,7 @@ import {
   buildCorrelationMatrix,
   exceedsCardinalityGuard,
   MAX_CORRELATION_CELLS,
-} from '../../../src/modules/analysis/domain/correlation.util';
+} from '../../../src/modules/analysis/correlation.util';
 
 describe('GĐ10 — exceedsCardinalityGuard', () => {
   it('cặp nhỏ -> an toàn (null)', () => {

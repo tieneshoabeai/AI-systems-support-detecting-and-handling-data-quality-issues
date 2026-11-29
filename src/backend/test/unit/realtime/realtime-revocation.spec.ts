@@ -11,19 +11,27 @@
  * 2. `RealtimeRevocationSubscriber` nghe event → gọi `disconnectUser` đúng user/status.
  * 3. `RealtimeService.disconnectUser` → emit `user.force_disconnect` **rồi** đóng socket.
  */
-import { RealtimeRevocationSubscriber } from '../../../src/modules/realtime/realtime-revocation.subscriber';
+import {
+  RealtimeRevocationSubscriber,
+} from '../../../src/modules/realtime/realtime-revocation.subscriber';
 import { RealtimeService } from '../../../src/modules/realtime/realtime.service';
-import { UserAccessRevocationService } from '../../../src/modules/users/application/services/user-access-revocation.service';
-import { BlockUserHandler } from '../../../src/modules/users/application/commands/block-user.handler';
-import { SoftDeleteUserHandler } from '../../../src/modules/users/application/commands/soft-delete-user.handler';
+import {
+  UserAccessRevocationService,
+} from '../../../src/modules/users/user-access-revocation.service';
+import { UsersService } from '../../../src/modules/users/users.service';
 import { fakeTransaction } from '../../helpers/transaction';
-import { USER_OUTBOX_EVENTS } from '../../../src/modules/users/domain/events/user-events';
+import {
+  USER_OUTBOX_EVENTS,
+  type UserRepositoryPort,
+  User,
+} from '../../../src/modules/users/users.types';
 import { RealtimeRevocationEvents } from '../../../src/shared/domain/utils/realtime-events';
-import type { DomainEventEnvelope } from '../../../src/shared/application/ports/event-publisher.port';
+import type {
+  DomainEventEnvelope,
+} from '../../../src/shared/application/ports/event-publisher.port';
 import type { OutboxEventInput } from '../../../src/shared/application/ports/outbox.port';
-import type { UserRepositoryPort } from '../../../src/modules/users/domain/ports/user.repository.port';
-import { User } from '../../../src/modules/users/domain/entities/user.entity';
 import { NotFoundError } from '../../../src/shared/domain/errors';
+import { makeService } from '../../helpers/make-service';
 
 // ── Fake ──────────────────────────────────────────────────────────────────
 
@@ -284,8 +292,8 @@ describe('OPEN-08 — handler khoá / xoá tài khoản gọi thu hồi realtime
       },
     } as unknown as UserAccessRevocationService;
 
-    const handler = new BlockUserHandler(repo, svc);
-    expect(await handler.execute('u1')).toBe(true);
+    const handler = makeService(UsersService, { users: repo, revocation: svc });
+    expect(await handler.blockUser('u1')).toBe(true);
     expect(calls.setStatus).toEqual([['u1', 'blocked']]);
     expect(revoked).toEqual([['u1', 'blocked']]);
     expect(calls.revokeAllSessions).toEqual(['u1']);
@@ -294,8 +302,8 @@ describe('OPEN-08 — handler khoá / xoá tài khoản gọi thu hồi realtime
   it('BlockUserHandler: user không tồn tại → NotFoundError', async () => {
     const { repo } = makeRepo(null);
     const svc = { revoke: async () => undefined } as unknown as UserAccessRevocationService;
-    const handler = new BlockUserHandler(repo, svc);
-    await expect(handler.execute('u404')).rejects.toBeInstanceOf(NotFoundError);
+    const handler = makeService(UsersService, { users: repo, revocation: svc });
+    await expect(handler.blockUser('u404')).rejects.toBeInstanceOf(NotFoundError);
   });
 
   it('BlockUserHandler: đã bị khoá → không phát lại event', async () => {
@@ -307,8 +315,8 @@ describe('OPEN-08 — handler khoá / xoá tài khoản gọi thu hồi realtime
       },
     } as unknown as UserAccessRevocationService;
 
-    const handler = new BlockUserHandler(repo, svc);
-    expect(await handler.execute('u1')).toBe(false);
+    const handler = makeService(UsersService, { users: repo, revocation: svc });
+    expect(await handler.blockUser('u1')).toBe(false);
     expect(revoked).toHaveLength(0);
     expect(calls.setStatus).toHaveLength(0);
   });
@@ -329,8 +337,8 @@ describe('OPEN-08 — handler khoá / xoá tài khoản gọi thu hồi realtime
     } as unknown as UserAccessRevocationService;
 
     // OPEN-09 — xoá mềm + ghi event thu hồi nằm trong cùng transaction.
-    const handler = new SoftDeleteUserHandler(repo, fakeTransaction() as never, svc);
-    expect(await handler.execute('u1')).toBe(true);
+    const handler = makeService(UsersService, { users: repo, tx: fakeTransaction(), revocation: svc });
+    expect(await handler.softDeleteUser('u1')).toBe(true);
     expect(calls.softDelete).toEqual(['u1']);
     expect(revoked).toEqual([
       ['u1', 'removed'],

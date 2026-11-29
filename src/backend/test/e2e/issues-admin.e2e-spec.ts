@@ -2,19 +2,13 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ExecutionContext, INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AllExceptionsFilter } from '../../src/shared/interfaces/filters/all-exceptions.filter';
-import { TransformInterceptor } from '../../src/shared/interfaces/interceptors/transform.interceptor';
+import {
+  TransformInterceptor,
+} from '../../src/shared/interfaces/interceptors/transform.interceptor';
 import { RequestIdMiddleware } from '../../src/shared/interfaces/middleware/request-id.middleware';
 import { JwtAuthGuard } from '../../src/shared/interfaces/guards/jwt-auth.guard';
-import { IssuesController } from '../../src/modules/issues/presentation/controllers/issues.controller';
-import { CreateReportHandler } from '../../src/modules/issues/application/commands/create-report.handler';
-import { ListMineHandler } from '../../src/modules/issues/application/queries/list-mine.handler';
-import { GetMineHandler } from '../../src/modules/issues/application/queries/get-mine.handler';
-import { UpdateMyReportHandler } from '../../src/modules/issues/application/commands/update-my-report.handler';
-import { ListForAdminHandler } from '../../src/modules/issues/application/queries/list-for-admin.handler';
-import { GetForAdminHandler } from '../../src/modules/issues/application/queries/get-for-admin.handler';
-import { UpdateStatusHandler } from '../../src/modules/issues/application/commands/update-status.handler';
-import { UploadAttachmentHandler } from '../../src/modules/issues/application/commands/upload-attachment.handler';
-import { DownloadAttachmentHandler } from '../../src/modules/issues/application/queries/download-attachment.handler';
+import { IssuesController } from '../../src/modules/issues/issues.controller';
+import { IssuesService } from '../../src/modules/issues/issues.service';
 import { AUDIT_LOGGER_PORT } from '../../src/modules/audit';
 import { ValidationError } from '../../src/shared/domain/errors';
 
@@ -42,15 +36,20 @@ describe('E2E — Issues + Admin', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [IssuesController],
       providers: [
-        { provide: CreateReportHandler, useValue: create },
-        { provide: ListMineHandler, useValue: listMine },
-        { provide: GetMineHandler, useValue: getMine },
-        { provide: UpdateMyReportHandler, useValue: updateMine },
-        { provide: ListForAdminHandler, useValue: listAdmin },
-        { provide: GetForAdminHandler, useValue: getAdmin },
-        { provide: UpdateStatusHandler, useValue: updateStatus },
-        { provide: UploadAttachmentHandler, useValue: upload },
-        { provide: DownloadAttachmentHandler, useValue: { execute: jest.fn() } },
+        {
+          provide: IssuesService,
+          useValue: {
+            createReport: create.execute,
+            listMine: listMine.execute,
+            getMine: getMine.execute,
+            updateMyReport: updateMine.execute,
+            listForAdmin: listAdmin.execute,
+            getForAdmin: getAdmin.execute,
+            updateStatus: updateStatus.execute,
+            uploadAttachment: upload.execute,
+            downloadAttachment: jest.fn(),
+          },
+        },
         { provide: AUDIT_LOGGER_PORT, useValue: { log: jest.fn() } },
       ],
     })

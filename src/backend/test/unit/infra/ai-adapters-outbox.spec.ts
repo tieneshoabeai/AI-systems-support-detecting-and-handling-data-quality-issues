@@ -11,8 +11,10 @@
  */
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
-import { LocalInferenceAdapter } from '../../../src/modules/analysis/infrastructure/ai/local-inference.adapter';
-import { SystemResourceGuardAdapter } from '../../../src/modules/analysis/infrastructure/ai/system-resource-guard.adapter';
+import { LocalInferenceAdapter } from '../../../src/modules/analysis/local-inference.adapter';
+import {
+  SystemResourceGuardAdapter,
+} from '../../../src/modules/analysis/system-resource-guard.adapter';
 import { OutboxRelayService } from '../../../src/shared/infrastructure/outbox/outbox-relay.service';
 import { OutboxService } from '../../../src/shared/infrastructure/outbox/outbox.service';
 import { EVENT_PUBLISHER_PORT } from '../../../src/shared/application/ports/event-publisher.port';

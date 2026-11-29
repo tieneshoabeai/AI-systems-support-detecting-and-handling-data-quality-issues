@@ -15,11 +15,11 @@
  *   - Lớp phòng thủ ở tầng query (loại project của workspace đã xóa).
  *   - Tính idempotent (chạy lại vẫn đúng).
  */
-import { CascadeWorkspaceProjectsHandler } from '../../../src/modules/projects/application/commands/cascade-workspace-projects.handler';
-import { CascadeProjectDatasetsHandler } from '../../../src/modules/datasets/application/commands/cascade-project-datasets.handler';
-import { DeleteWorkspaceHandler } from '../../../src/modules/workspaces/application/commands/delete-workspace.handler';
-import { DeleteProjectHandler } from '../../../src/modules/projects/application/commands/delete-project.handler';
+import { ProjectsService } from '../../../src/modules/projects/projects.service';
+import { DatasetsService } from '../../../src/modules/datasets/datasets.service';
+import { WorkspacesService } from '../../../src/modules/workspaces/workspaces.service';
 import { fakeTransaction, fakeTransactionWithRollback } from '../../helpers/transaction';
+import { makeService } from '../../helpers/make-service';
 
 const WS_ID = '6afc2c17c37b4d662e5537bb';
 const PROJECT_ID = '6af543f5556da4cf87ad6196';
@@ -27,11 +27,11 @@ const PROJECT_ID = '6af543f5556da4cf87ad6196';
 describe('Cascade — Workspace sang Project', () => {
   it('xoa mem toan bo project thuoc workspace da xoa', async () => {
     const softDeleteByWorkspace = jest.fn().mockResolvedValue(3);
-    const handler = new CascadeWorkspaceProjectsHandler({
+    const handler = makeService(ProjectsService, { projects: {
       softDeleteByWorkspace,
-    } as never);
+    } });
 
-    const deleted = await handler.execute(WS_ID);
+    const deleted = await handler.cascadeWorkspaceProjects(WS_ID);
 
     expect(deleted).toBe(3);
     expect(softDeleteByWorkspace).toHaveBeenCalledWith(WS_ID);
@@ -39,9 +39,9 @@ describe('Cascade — Workspace sang Project', () => {
 
   it('bo qua workspaceId khong hop le (khong goi repository)', async () => {
     const softDeleteByWorkspace = jest.fn().mockResolvedValue(0);
-    const handler = new CascadeWorkspaceProjectsHandler({ softDeleteByWorkspace } as never);
+    const handler = makeService(ProjectsService, { projects: { softDeleteByWorkspace } });
 
-    const deleted = await handler.execute('khong-hop-le');
+    const deleted = await handler.cascadeWorkspaceProjects('khong-hop-le');
 
     expect(deleted).toBe(0);
     expect(softDeleteByWorkspace).not.toHaveBeenCalled();
@@ -52,15 +52,15 @@ describe('Cascade — Workspace sang Project', () => {
       .fn()
       .mockResolvedValueOnce(2)
       .mockResolvedValueOnce(0);
-    const handler = new CascadeWorkspaceProjectsHandler({ softDeleteByWorkspace } as never);
+    const handler = makeService(ProjectsService, { projects: { softDeleteByWorkspace } });
 
-    expect(await handler.execute(WS_ID)).toBe(2);
-    expect(await handler.execute(WS_ID)).toBe(0);
+    expect(await handler.cascadeWorkspaceProjects(WS_ID)).toBe(2);
+    expect(await handler.cascadeWorkspaceProjects(WS_ID)).toBe(0);
   });
 
   it('chi xu ly event WORKSPACE_DELETED', async () => {
     const softDeleteByWorkspace = jest.fn().mockResolvedValue(1);
-    const handler = new CascadeWorkspaceProjectsHandler({ softDeleteByWorkspace } as never);
+    const handler = makeService(ProjectsService, { projects: { softDeleteByWorkspace } });
 
     expect(await handler.handleEvent('DATASET_INGESTED', { workspace_id: WS_ID })).toBe(0);
     expect(await handler.handleEvent('WORKSPACE_DELETED', { workspace_id: WS_ID })).toBe(1);
@@ -69,7 +69,7 @@ describe('Cascade — Workspace sang Project', () => {
 
   it('doc duoc ca workspace_id lan workspaceId trong payload', async () => {
     const softDeleteByWorkspace = jest.fn().mockResolvedValue(1);
-    const handler = new CascadeWorkspaceProjectsHandler({ softDeleteByWorkspace } as never);
+    const handler = makeService(ProjectsService, { projects: { softDeleteByWorkspace } });
 
     await handler.handleEvent('WORKSPACE_DELETED', { workspaceId: WS_ID });
     expect(softDeleteByWorkspace).toHaveBeenCalledWith(WS_ID);
@@ -116,15 +116,11 @@ describe('Cascade — Project sang Dataset (file R2 + storage_used)', () => {
     const markStorageReleased =
       opts.markStorageReleased ?? jest.fn().mockResolvedValue(true);
 
-    const handler = new CascadeProjectDatasetsHandler(
-      {
+    const handler = makeService(DatasetsService, { datasets: {
         softDeleteByProject: jest.fn().mockResolvedValue(opts.alive ?? []),
         listAllByProjectIncludingDeleted: jest.fn().mockResolvedValue(all),
         markStorageReleased,
-      } as never,
-      { deleteFile, fileExists } as never,
-      { incrementStorageUsed } as never,
-    );
+      }, storage: { deleteFile, fileExists }, workspaces: { incrementStorageUsed } });
 
     return { handler, deleteFile, fileExists, incrementStorageUsed, markStorageReleased };
   }
@@ -137,7 +133,7 @@ describe('Cascade — Project sang Dataset (file R2 + storage_used)', () => {
       ],
     });
 
-    const freed = await handler.execute(PROJECT_ID, WS_ID);
+    const freed = await handler.cascadeProjectDatasets(PROJECT_ID, WS_ID);
 
     expect(freed).toBe(1500);
     expect(deleteFile).toHaveBeenCalledTimes(2);
@@ -147,7 +143,7 @@ describe('Cascade — Project sang Dataset (file R2 + storage_used)', () => {
   it('khong tru storage khi khong co dataset nao', async () => {
     const { handler, deleteFile, incrementStorageUsed } = makeHandler({ alive: [], all: [] });
 
-    expect(await handler.execute(PROJECT_ID, WS_ID)).toBe(0);
+    expect(await handler.cascadeProjectDatasets(PROJECT_ID, WS_ID)).toBe(0);
     expect(deleteFile).not.toHaveBeenCalled();
     expect(incrementStorageUsed).not.toHaveBeenCalled();
   });
@@ -160,7 +156,7 @@ describe('Cascade — Project sang Dataset (file R2 + storage_used)', () => {
       fileExists: jest.fn().mockResolvedValue(true),
     });
 
-    await expect(handler.execute(PROJECT_ID, WS_ID)).rejects.toThrow(/Khong dung xong/);
+    await expect(handler.cascadeProjectDatasets(PROJECT_ID, WS_ID)).rejects.toThrow(/Khong dung xong/);
     // Không giải phóng được byte nào ⇒ không trừ `storage_used`.
     expect(incrementStorageUsed).not.toHaveBeenCalled();
   });
@@ -171,7 +167,7 @@ describe('Cascade — Project sang Dataset (file R2 + storage_used)', () => {
       deleteFile: jest.fn().mockRejectedValue(new Error('R2 down')),
     });
 
-    await expect(handler.execute(PROJECT_ID, WS_ID)).rejects.toThrow(/Khong dung xong/);
+    await expect(handler.cascadeProjectDatasets(PROJECT_ID, WS_ID)).rejects.toThrow(/Khong dung xong/);
     expect(incrementStorageUsed).not.toHaveBeenCalled();
   });
 
@@ -183,7 +179,7 @@ describe('Cascade — Project sang Dataset (file R2 + storage_used)', () => {
       fileExists: jest.fn().mockResolvedValue(false),
     });
 
-    await expect(handler.execute(PROJECT_ID, WS_ID)).resolves.toBe(100);
+    await expect(handler.cascadeProjectDatasets(PROJECT_ID, WS_ID)).resolves.toBe(100);
     expect(incrementStorageUsed).toHaveBeenCalledWith(WS_ID, -100);
   });
 
@@ -204,14 +200,14 @@ describe('Cascade — Project sang Dataset (file R2 + storage_used)', () => {
       markStorageReleased: jest.fn().mockResolvedValue(false),
     });
 
-    await expect(handler.execute(PROJECT_ID, WS_ID)).resolves.toBe(0);
+    await expect(handler.cascadeProjectDatasets(PROJECT_ID, WS_ID)).resolves.toBe(0);
     expect(incrementStorageUsed).not.toHaveBeenCalled();
   });
 
   it('bo qua projectId khong hop le', async () => {
     const { handler, deleteFile } = makeHandler({ alive: [] });
 
-    expect(await handler.execute('sai')).toBe(0);
+    expect(await handler.cascadeProjectDatasets('sai')).toBe(0);
     expect(deleteFile).not.toHaveBeenCalled();
   });
 });
@@ -224,14 +220,9 @@ describe('Phat event cascade', () => {
       execute: jest.fn().mockResolvedValue({ id: WS_ID, name: 'WS' }),
     };
 
-    const handler = new DeleteWorkspaceHandler(
-      { softDelete } as never,
-      { recordEvent } as never,
-      fakeTransaction() as never,
-      getWorkspaceByIdHandler as never,
-    );
+    const handler = makeService(WorkspacesService, { workspaces: { softDelete }, outbox: { recordEvent }, tx: fakeTransaction(), getWorkspaceById: (getWorkspaceByIdHandler).execute });
 
-    const result = await handler.execute(WS_ID);
+    const result = await handler.deleteWorkspace(WS_ID);
 
     expect(result).toBe(true);
     expect(recordEvent).toHaveBeenCalledWith(
@@ -252,15 +243,10 @@ describe('Phat event cascade', () => {
     };
     const committed = { value: true };
 
-    const handler = new DeleteWorkspaceHandler(
-      { softDelete } as never,
-      { recordEvent } as never,
-      fakeTransactionWithRollback(committed) as never,
-      getWorkspaceByIdHandler as never,
-    );
+    const handler = makeService(WorkspacesService, { workspaces: { softDelete }, outbox: { recordEvent }, tx: fakeTransactionWithRollback(committed), getWorkspaceById: (getWorkspaceByIdHandler).execute });
 
     // Loi phai lan ra — khong duoc nuot.
-    await expect(handler.execute(WS_ID)).rejects.toThrow('outbox down');
+    await expect(handler.deleteWorkspace(WS_ID)).rejects.toThrow('outbox down');
     // Transaction da rollback ⇒ thao tac chinh khong duoc commit.
     expect(committed.value).toBe(false);
   });
@@ -272,14 +258,9 @@ describe('Phat event cascade', () => {
       execute: jest.fn().mockResolvedValue({ id: PROJECT_ID, name: 'P', workspaceId: WS_ID }),
     };
 
-    const handler = new DeleteProjectHandler(
-      { softDelete } as never,
-      { recordEvent } as never,
-      fakeTransaction() as never,
-      getProjectByIdHandler as never,
-    );
+    const handler = makeService(ProjectsService, { projects: { softDelete }, outbox: { recordEvent }, tx: fakeTransaction(), getProjectById: (getProjectByIdHandler).execute });
 
-    const result = await handler.execute(PROJECT_ID);
+    const result = await handler.deleteProject(PROJECT_ID);
 
     expect(result).toBe(true);
     expect(recordEvent).toHaveBeenCalledWith(
@@ -299,14 +280,9 @@ describe('Phat event cascade', () => {
       execute: jest.fn().mockResolvedValue({ id: WS_ID, name: 'WS' }),
     };
 
-    const handler = new DeleteWorkspaceHandler(
-      { softDelete } as never,
-      { recordEvent } as never,
-      fakeTransaction() as never,
-      getWorkspaceByIdHandler as never,
-    );
+    const handler = makeService(WorkspacesService, { workspaces: { softDelete }, outbox: { recordEvent }, tx: fakeTransaction(), getWorkspaceById: (getWorkspaceByIdHandler).execute });
 
-    expect(await handler.execute(WS_ID)).toBe(false);
+    expect(await handler.deleteWorkspace(WS_ID)).toBe(false);
     expect(recordEvent).not.toHaveBeenCalled();
   });
 });
@@ -322,12 +298,9 @@ describe('Lop phong thu - loc project theo workspace cha da xoa', () => {
     const projects = { findAllPaged };
     const workspaces = { findDeletedIds };
 
-    const { ListAllProjectsHandler } = await import(
-      '../../../src/modules/projects/application/queries/list-all-projects.handler'
-    );
-    const handler = new ListAllProjectsHandler(projects as never, workspaces as never);
+    const handler = makeService(ProjectsService, { projects, workspaces });
 
-    await handler.execute('user-1', [WS_ID], {}, false);
+    await handler.listAllProjects('user-1', [WS_ID], {}, false);
 
     expect(findDeletedIds).toHaveBeenCalled();
     const args = findAllPaged.mock.calls[0] as unknown[];
@@ -345,12 +318,9 @@ describe('Lop phong thu - loc project theo workspace cha da xoa', () => {
     const projects = { findAllPaged };
     const workspaces = { findDeletedIds };
 
-    const { ListAllProjectsHandler } = await import(
-      '../../../src/modules/projects/application/queries/list-all-projects.handler'
-    );
-    const handler = new ListAllProjectsHandler(projects as never, workspaces as never);
+    const handler = makeService(ProjectsService, { projects, workspaces });
 
-    await expect(handler.execute('user-1', [], {}, false)).resolves.toBeDefined();
+    await expect(handler.listAllProjects('user-1', [], {}, false)).resolves.toBeDefined();
     expect(findAllPaged).toHaveBeenCalled();
   });
 });

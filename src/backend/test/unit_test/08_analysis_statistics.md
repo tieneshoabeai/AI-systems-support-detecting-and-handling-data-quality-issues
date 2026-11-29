@@ -2,7 +2,7 @@
 
 - Ngày lập: 2026-11-16.
 - Loại: Checklist unit test và ca hồi quy.
-- Nguồn (tương đối với `src/backend/src/`): modules/analysis/domain/dq.util.ts; stats.util.ts; correlation.util.ts; vif.util.ts.
+- Nguồn (tương đối với `src/backend/src/`): modules/analysis/dq.util.ts; stats.util.ts; correlation.util.ts; vif.util.ts.
 - Cô lập dependency: Không mock phép tính đang kiểm tra; fixture nhỏ với đáp án tính độc lập, epsilon khi so số thực.
 - Mỗi dòng là một nhóm ca; dấu `/` hoặc danh sách giá trị phải triển khai thành các ca riêng, không chỉ chọn một đại diện. Tất cả chưa thực thi.
 - P0: quyền/dữ liệu/trạng thái cốt lõi; P1: logic và biên quan trọng. `RISK`/`GAP`/`OPEN` không phải khẳng định đã có lỗi được tái hiện.

@@ -1,3 +1,5 @@
+import { GOOGLE_OAUTH_PORT } from '../../../src/modules/auth/auth.types';
+import { stubProviders } from '../../helpers/make-service';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   AUTH_SESSION_POLICY_PORT,
@@ -6,19 +8,25 @@ import {
   AUTH_USER_LOOKUP_PORT,
   PASSWORD_HASHER_PORT,
   type AuthSessionRecord,
-} from '../../../src/modules/auth/domain/ports/auth-session.port';
+} from '../../../src/modules/auth/auth.types';
 import {
   ISSUE_REPORT_REPOSITORY_PORT,
   type IssueReport,
-} from '../../../src/modules/issues/domain/ports/issue-report.repository.port';
-import { IssueReport as IssueReportEntity } from '../../../src/modules/issues/domain/entities/issue-report.entity';
-import { NOTIFICATION_REPOSITORY_PORT } from '../../../src/modules/notifications/notifications.types';
-import { USER_REPOSITORY_PORT } from '../../../src/modules/users/domain/ports/user.repository.port';
+  IssueReport as IssueReportEntity,
+} from '../../../src/modules/issues/issues.types';
+import {
+  NOTIFICATION_REPOSITORY_PORT,
+} from '../../../src/modules/notifications/notifications.types';
+import { USER_REPOSITORY_PORT } from '../../../src/modules/users/users.types';
 import { REALTIME_PORT } from '../../../src/shared/application/ports/realtime.port';
 import { createHandlerProxy, type ProxyOf } from '../../helpers/handler-proxy';
-import { authHandlers } from '../../helpers/module-handlers';
-import { issuesHandlers } from '../../helpers/module-handlers';
-import { ConflictError, ForbiddenError, NotFoundError, UnauthenticatedError } from '../../../src/shared/domain/errors';
+import { authHandlers, issuesHandlers } from '../../helpers/module-handlers';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  UnauthenticatedError,
+} from '../../../src/shared/domain/errors';
 
 
 
@@ -89,6 +97,7 @@ describe('Buoc 1 / Nhom C — AuthService remember-me', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        ...stubProviders(AUTH_USER_LOOKUP_PORT, PASSWORD_HASHER_PORT, AUTH_SESSION_PORT, AUTH_SESSION_POLICY_PORT, AUTH_TOKEN_ISSUER_PORT, GOOGLE_OAUTH_PORT),
         ...Object.values(authHandlers),
         {
           provide: AUTH_USER_LOOKUP_PORT,
@@ -317,7 +326,7 @@ describe('Buoc 1 / Nhom D — IssuesService needs_info', () => {
 
   it('khong duoc sua khi khong co truong nao thay doi -> BadRequest (contract)', async () => {
     const { UpdateMyIssueSchema } = await import(
-      '../../../src/modules/issues/presentation/dtos/create-issue.dto'
+      '../../../src/modules/issues/issues.controller'
     );
     expect(UpdateMyIssueSchema.safeParse({ expectedVersion: 1 }).success).toBe(false);
   });

@@ -2,37 +2,18 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ExecutionContext, INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AllExceptionsFilter } from '../../src/shared/interfaces/filters/all-exceptions.filter';
-import { TransformInterceptor } from '../../src/shared/interfaces/interceptors/transform.interceptor';
+import {
+  TransformInterceptor,
+} from '../../src/shared/interfaces/interceptors/transform.interceptor';
 import { RequestIdMiddleware } from '../../src/shared/interfaces/middleware/request-id.middleware';
 import { JwtAuthGuard } from '../../src/shared/interfaces/guards/jwt-auth.guard';
 import { PoliciesGuard } from '../../src/shared/interfaces/casl/policies.guard';
-import { WorkspacesController } from '../../src/modules/workspaces/presentation/controllers/workspaces.controller';
-import { ProjectsController } from '../../src/modules/projects/presentation/controllers/projects.controller';
+import { WorkspacesController } from '../../src/modules/workspaces/workspaces.controller';
+import { ProjectsController } from '../../src/modules/projects/projects.controller';
 import { Workspace } from '../../src/modules/workspaces';
 import { Project } from '../../src/modules/projects';
-import { CreateWorkspaceHandler } from '../../src/modules/workspaces/application/commands/create-workspace.handler';
-import { ListWorkspacesHandler } from '../../src/modules/workspaces/application/queries/list-workspaces.handler';
-import { GetWorkspaceByIdHandler } from '../../src/modules/workspaces/application/queries/get-workspace-by-id.handler';
-import { UpdateWorkspaceHandler } from '../../src/modules/workspaces/application/commands/update-workspace.handler';
-import { DeleteWorkspaceHandler } from '../../src/modules/workspaces/application/commands/delete-workspace.handler';
-import { ListMembersHandler as WsListMembersHandler } from '../../src/modules/workspaces/application/queries/list-members.handler';
-import { AddMemberHandler as WsAddMemberHandler } from '../../src/modules/workspaces/application/commands/add-member.handler';
-import { RemoveMemberHandler as WsRemoveMemberHandler } from '../../src/modules/workspaces/application/commands/remove-member.handler';
-import { TransferOwnerHandler as WsTransferOwnerHandler } from '../../src/modules/workspaces/application/commands/transfer-owner.handler';
-import { LeaveWorkspaceHandler } from '../../src/modules/workspaces/application/commands/leave-workspace.handler';
-import { CreateProjectHandler } from '../../src/modules/projects/application/commands/create-project.handler';
-import { ListProjectsByWorkspaceHandler } from '../../src/modules/projects/application/queries/list-projects-by-workspace.handler';
-import { ListAllProjectsHandler } from '../../src/modules/projects/application/queries/list-all-projects.handler';
-import { GetProjectByIdHandler } from '../../src/modules/projects/application/queries/get-project-by-id.handler';
-import { UpdateProjectHandler } from '../../src/modules/projects/application/commands/update-project.handler';
-import { DeleteProjectHandler } from '../../src/modules/projects/application/commands/delete-project.handler';
-import { MarkCompletedHandler } from '../../src/modules/projects/application/commands/mark-completed.handler';
-import { GetWorkspaceNameHandler } from '../../src/modules/projects/application/queries/get-workspace-name.handler';
-import { ListMembersHandler as PrjListMembersHandler } from '../../src/modules/projects/application/queries/list-members.handler';
-import { AddProjectMemberHandler } from '../../src/modules/projects/application/commands/add-project-member.handler';
-import { RemoveProjectMemberHandler } from '../../src/modules/projects/application/commands/remove-project-member.handler';
-import { UpdateProjectMemberRoleHandler } from '../../src/modules/projects/application/commands/update-project-member-role.handler';
-import { TransferProjectOwnerHandler } from '../../src/modules/projects/application/commands/transfer-project-owner.handler';
+import { WorkspacesService } from '../../src/modules/workspaces/workspaces.service';
+import { ProjectsService } from '../../src/modules/projects/projects.service';
 
 const UID = '507f1f77bcf86cd799439011';
 const WSID = '507f1f77bcf86cd799439012';
@@ -79,29 +60,39 @@ describe('E2E — Workspace + Project (WS-01..10, PROJ-01..12)', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [WorkspacesController, ProjectsController],
       providers: [
-        { provide: CreateWorkspaceHandler, useValue: wsCreate },
-        { provide: ListWorkspacesHandler, useValue: wsList },
-        { provide: GetWorkspaceByIdHandler, useValue: wsGet },
-        { provide: UpdateWorkspaceHandler, useValue: wsUpdate },
-        { provide: DeleteWorkspaceHandler, useValue: wsDelete },
-        { provide: WsListMembersHandler, useValue: wsMembers },
-        { provide: WsAddMemberHandler, useValue: wsAdd },
-        { provide: WsRemoveMemberHandler, useValue: wsRemove },
-        { provide: WsTransferOwnerHandler, useValue: wsTransfer },
-        { provide: LeaveWorkspaceHandler, useValue: wsLeave },
-        { provide: CreateProjectHandler, useValue: prjCreate },
-        { provide: ListProjectsByWorkspaceHandler, useValue: prjListByWs },
-        { provide: ListAllProjectsHandler, useValue: prjListAll },
-        { provide: GetProjectByIdHandler, useValue: prjGet },
-        { provide: UpdateProjectHandler, useValue: prjUpdate },
-        { provide: DeleteProjectHandler, useValue: prjDelete },
-        { provide: MarkCompletedHandler, useValue: prjSnap },
-        { provide: GetWorkspaceNameHandler, useValue: prjWsName },
-        { provide: PrjListMembersHandler, useValue: prjMembers },
-        { provide: AddProjectMemberHandler, useValue: prjAdd },
-        { provide: RemoveProjectMemberHandler, useValue: prjRemove },
-        { provide: UpdateProjectMemberRoleHandler, useValue: prjRole },
-        { provide: TransferProjectOwnerHandler, useValue: prjTransfer },
+        {
+          provide: WorkspacesService,
+          useValue: {
+            createWorkspace: wsCreate.execute,
+            listWorkspaces: wsList.execute,
+            getWorkspaceById: wsGet.execute,
+            updateWorkspace: wsUpdate.execute,
+            deleteWorkspace: wsDelete.execute,
+            listMembers: wsMembers.execute,
+            addMember: wsAdd.execute,
+            removeMember: wsRemove.execute,
+            transferOwner: wsTransfer.execute,
+            leaveWorkspace: wsLeave.execute,
+          },
+        },
+        {
+          provide: ProjectsService,
+          useValue: {
+            createProject: prjCreate.execute,
+            listProjectsByWorkspace: prjListByWs.execute,
+            listAllProjects: prjListAll.execute,
+            getProjectById: prjGet.execute,
+            updateProject: prjUpdate.execute,
+            deleteProject: prjDelete.execute,
+            markCompleted: prjSnap.execute,
+            getWorkspaceName: prjWsName.execute,
+            listMembers: prjMembers.execute,
+            addProjectMember: prjAdd.execute,
+            removeProjectMember: prjRemove.execute,
+            updateProjectMemberRole: prjRole.execute,
+            transferProjectOwner: prjTransfer.execute,
+          },
+        },
       ],
     })
       .overrideGuard(JwtAuthGuard).useValue(allowUser())

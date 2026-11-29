@@ -1,11 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { Types } from 'mongoose';
-import { WORKSPACE_REPOSITORY_PORT } from '../../../src/modules/workspaces/domain/ports/workspace.repository.port';
-import { USER_REPOSITORY_PORT } from '../../../src/modules/users/domain/ports/user.repository.port';
+import {
+  WORKSPACE_REPOSITORY_PORT,
+  Workspace,
+} from '../../../src/modules/workspaces/workspaces.types';
+import { USER_REPOSITORY_PORT } from '../../../src/modules/users/users.types';
 import { OUTBOX_PORT } from '../../../src/shared/application/ports/outbox.port';
 import { TRANSACTION_PORT } from '../../../src/shared/application/ports/transaction.port';
 import { fakeTransaction } from '../../helpers/transaction';
-import { Workspace } from '../../../src/modules/workspaces/domain/entities/workspace.entity';
 import { CursorCodec } from '../../../src/shared/domain/pagination/cursor-codec';
 import { createHandlerProxy, type ProxyOf } from '../../helpers/handler-proxy';
 import { workspacesHandlers } from '../../helpers/module-handlers';

@@ -3,7 +3,7 @@
  *
  * Không dùng NestJS/Mongoose — chỉ kiểm tra hành vi + invariant của entity.
  */
-import { Project } from '../../../src/modules/projects/domain/entities/project.entity';
+import { Project } from '../../../src/modules/projects/projects.types';
 import {
   ConflictError,
   ForbiddenError,

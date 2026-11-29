@@ -14,13 +14,13 @@
 import {
   computePairCell,
   buildCorrelationMatrix,
-} from '../../../src/modules/analysis/domain/correlation.util';
-import { computeVif } from '../../../src/modules/analysis/domain/vif.util';
+} from '../../../src/modules/analysis/correlation.util';
+import { computeVif } from '../../../src/modules/analysis/vif.util';
 import {
   correlationExclusionReason,
   inferColumnRoles,
   inferColumnRole,
-} from '../../../src/modules/analysis/domain/column-role.util';
+} from '../../../src/modules/analysis/column-role.util';
 
 /** Số ô mà ma trận dense `r × c` sẽ cần. */
 const denseCells = (r: number, c: number): number => r * c;

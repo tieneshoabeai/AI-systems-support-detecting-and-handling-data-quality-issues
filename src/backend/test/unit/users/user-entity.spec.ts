@@ -3,12 +3,8 @@
  *
  * Không dùng NestJS/Mongoose — chỉ kiểm tra hành vi + invariant của entity.
  */
-import { User } from '../../../src/modules/users/domain/entities/user.entity';
-import {
-  ConflictError,
-  ForbiddenError,
-  ValidationError,
-} from '../../../src/shared/domain/errors';
+import { User } from '../../../src/modules/users/users.types';
+import { ConflictError, ForbiddenError, ValidationError } from '../../../src/shared/domain/errors';
 
 const NOW = new Date('2026-01-01T00:00:00.000Z');
 

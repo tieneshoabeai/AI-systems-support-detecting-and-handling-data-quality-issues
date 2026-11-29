@@ -12,12 +12,15 @@
  * - Lỗi ghi outbox ⇒ lỗi lan ra (không nuốt) ⇒ transaction rollback.
  * - `OutboxService` tự gia nhập session từ `MongoSessionContext`.
  */
-import { DeleteWorkspaceHandler } from '../../../src/modules/workspaces/application/commands/delete-workspace.handler';
-import { DeleteProjectHandler } from '../../../src/modules/projects/application/commands/delete-project.handler';
-import { SoftDeleteUserHandler } from '../../../src/modules/users/application/commands/soft-delete-user.handler';
+import { WorkspacesService } from '../../../src/modules/workspaces/workspaces.service';
+import { ProjectsService } from '../../../src/modules/projects/projects.service';
+import { UsersService } from '../../../src/modules/users/users.service';
 import { OutboxService } from '../../../src/shared/infrastructure/outbox/outbox.service';
-import { MongoSessionContext } from '../../../src/shared/infrastructure/database/mongo-session-context';
+import {
+  MongoSessionContext,
+} from '../../../src/shared/infrastructure/database/mongo-session-context';
 import { fakeTransaction, fakeTransactionWithRollback } from '../../helpers/transaction';
+import { makeService } from '../../helpers/make-service';
 
 const WS_ID = '6afc2c17c37b4d662e5537bb';
 const PROJECT_ID = '6af543f5556da4cf87ad6196';
@@ -28,14 +31,9 @@ describe('OPEN-09 — Outbox strict (lỗi ghi event ⇒ nghiệp vụ chính th
     const recordEvent = jest.fn().mockRejectedValue(new Error('outbox down'));
     const committed = { value: true };
 
-    const handler = new DeleteWorkspaceHandler(
-      { softDelete } as never,
-      { recordEvent } as never,
-      fakeTransactionWithRollback(committed) as never,
-      { execute: jest.fn().mockResolvedValue({ id: WS_ID, name: 'WS' }) } as never,
-    );
+    const handler = makeService(WorkspacesService, { workspaces: { softDelete }, outbox: { recordEvent }, tx: fakeTransactionWithRollback(committed), getWorkspaceById: ({ execute: jest.fn().mockResolvedValue({ id: WS_ID, name: 'WS' }) }).execute });
 
-    await expect(handler.execute(WS_ID)).rejects.toThrow('outbox down');
+    await expect(handler.deleteWorkspace(WS_ID)).rejects.toThrow('outbox down');
     expect(committed.value).toBe(false);
     expect(softDelete).toHaveBeenCalledWith(WS_ID);
   });
@@ -45,14 +43,9 @@ describe('OPEN-09 — Outbox strict (lỗi ghi event ⇒ nghiệp vụ chính th
     const recordEvent = jest.fn().mockResolvedValue({});
     const committed = { value: false };
 
-    const handler = new DeleteWorkspaceHandler(
-      { softDelete } as never,
-      { recordEvent } as never,
-      fakeTransactionWithRollback(committed) as never,
-      { execute: jest.fn().mockResolvedValue({ id: WS_ID, name: 'WS' }) } as never,
-    );
+    const handler = makeService(WorkspacesService, { workspaces: { softDelete }, outbox: { recordEvent }, tx: fakeTransactionWithRollback(committed), getWorkspaceById: ({ execute: jest.fn().mockResolvedValue({ id: WS_ID, name: 'WS' }) }).execute });
 
-    await expect(handler.execute(WS_ID)).resolves.toBe(true);
+    await expect(handler.deleteWorkspace(WS_ID)).resolves.toBe(true);
     expect(committed.value).toBe(true);
   });
 
@@ -60,14 +53,9 @@ describe('OPEN-09 — Outbox strict (lỗi ghi event ⇒ nghiệp vụ chính th
     const softDelete = jest.fn().mockResolvedValue(false);
     const recordEvent = jest.fn();
 
-    const handler = new DeleteWorkspaceHandler(
-      { softDelete } as never,
-      { recordEvent } as never,
-      fakeTransaction() as never,
-      { execute: jest.fn().mockResolvedValue({ id: WS_ID, name: 'WS' }) } as never,
-    );
+    const handler = makeService(WorkspacesService, { workspaces: { softDelete }, outbox: { recordEvent }, tx: fakeTransaction(), getWorkspaceById: ({ execute: jest.fn().mockResolvedValue({ id: WS_ID, name: 'WS' }) }).execute });
 
-    await expect(handler.execute(WS_ID)).resolves.toBe(false);
+    await expect(handler.deleteWorkspace(WS_ID)).resolves.toBe(false);
     expect(recordEvent).not.toHaveBeenCalled();
   });
 
@@ -76,14 +64,9 @@ describe('OPEN-09 — Outbox strict (lỗi ghi event ⇒ nghiệp vụ chính th
     const recordEvent = jest.fn().mockRejectedValue(new Error('outbox down'));
     const committed = { value: true };
 
-    const handler = new DeleteProjectHandler(
-      { softDelete } as never,
-      { recordEvent } as never,
-      fakeTransactionWithRollback(committed) as never,
-      { execute: jest.fn().mockResolvedValue({ id: PROJECT_ID, name: 'P', workspaceId: WS_ID }) } as never,
-    );
+    const handler = makeService(ProjectsService, { projects: { softDelete }, outbox: { recordEvent }, tx: fakeTransactionWithRollback(committed), getProjectById: ({ execute: jest.fn().mockResolvedValue({ id: PROJECT_ID, name: 'P', workspaceId: WS_ID }) }).execute });
 
-    await expect(handler.execute(PROJECT_ID)).rejects.toThrow('outbox down');
+    await expect(handler.deleteProject(PROJECT_ID)).rejects.toThrow('outbox down');
     expect(committed.value).toBe(false);
   });
 
@@ -92,14 +75,9 @@ describe('OPEN-09 — Outbox strict (lỗi ghi event ⇒ nghiệp vụ chính th
     const recordEvent = jest.fn().mockResolvedValue({});
     const committed = { value: false };
 
-    const handler = new DeleteProjectHandler(
-      { softDelete } as never,
-      { recordEvent } as never,
-      fakeTransactionWithRollback(committed) as never,
-      { execute: jest.fn().mockResolvedValue({ id: PROJECT_ID, name: 'P', workspaceId: WS_ID }) } as never,
-    );
+    const handler = makeService(ProjectsService, { projects: { softDelete }, outbox: { recordEvent }, tx: fakeTransactionWithRollback(committed), getProjectById: ({ execute: jest.fn().mockResolvedValue({ id: PROJECT_ID, name: 'P', workspaceId: WS_ID }) }).execute });
 
-    await expect(handler.execute(PROJECT_ID)).resolves.toBe(true);
+    await expect(handler.deleteProject(PROJECT_ID)).resolves.toBe(true);
     expect(committed.value).toBe(true);
     expect(recordEvent).toHaveBeenCalledWith(
       expect.objectContaining({ aggregate_type: 'PROJECT', event_type: 'PROJECT_DELETED' }),
@@ -114,16 +92,12 @@ describe('OPEN-09 — Outbox strict (lỗi ghi event ⇒ nghiệp vụ chính th
       publishImmediateNow: jest.fn(),
     };
 
-    const handler = new SoftDeleteUserHandler(
-      {
+    const handler = makeService(UsersService, { users: {
         findById: jest.fn().mockResolvedValue({ id: 'u1', softDelete: jest.fn() }),
         softDeleteUser,
-      } as never,
-      fakeTransactionWithRollback(committed) as never,
-      revocation as never,
-    );
+      }, tx: fakeTransactionWithRollback(committed), revocation });
 
-    await expect(handler.execute('u1')).rejects.toThrow('outbox down');
+    await expect(handler.softDeleteUser('u1')).rejects.toThrow('outbox down');
     expect(committed.value).toBe(false);
     // Socket KHÔNG được đóng khi transaction rollback (tài khoản vẫn còn sống).
     expect(revocation.publishImmediateNow).not.toHaveBeenCalled();
@@ -135,16 +109,12 @@ describe('OPEN-09 — Outbox strict (lỗi ghi event ⇒ nghiệp vụ chính th
       publishImmediateNow: jest.fn().mockResolvedValue(undefined),
     };
 
-    const handler = new SoftDeleteUserHandler(
-      {
+    const handler = makeService(UsersService, { users: {
         findById: jest.fn().mockResolvedValue({ id: 'u1', softDelete: jest.fn() }),
         softDeleteUser: jest.fn().mockResolvedValue(true),
-      } as never,
-      fakeTransaction() as never,
-      revocation as never,
-    );
+      }, tx: fakeTransaction(), revocation });
 
-    await expect(handler.execute('u1')).resolves.toBe(true);
+    await expect(handler.softDeleteUser('u1')).resolves.toBe(true);
     expect(revocation.revokeStrict).toHaveBeenCalledWith('u1', 'removed');
     expect(revocation.publishImmediateNow).toHaveBeenCalledWith('u1', 'removed');
   });

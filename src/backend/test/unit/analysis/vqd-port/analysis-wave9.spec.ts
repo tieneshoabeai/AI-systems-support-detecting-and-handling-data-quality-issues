@@ -8,14 +8,22 @@
  * (nhan theo vai tro, mot dinh nghia thieu cho cot chu, Nghi van mo rong, giai thich DQ-03/DQ-04/thoi gian).
  * Mock noi bo, khong qua HTTP/CASL.
  */
-import { RemovedServicePlaceholder as ProjectAccessService } from './legacy-analysis-facade';
-import { RemovedServicePlaceholder as StalenessService } from './legacy-analysis-facade';
-import { LegacyAnalysisService as AnalysisService } from './legacy-analysis-facade';
-import { detectSuspicions, type SuspicionColumn } from '../../../../src/modules/analysis/domain/suspicion.util';
-import { evaluateImbalance } from '../../../../src/modules/analysis/domain/stats.util';
-import { computePairCell } from '../../../../src/modules/analysis/domain/correlation.util';
-import { issueExplanation } from '../../../../src/modules/analysis/domain/impact.util';
-import type { AnalysisResultRecord, AnalysisRunRecord } from '../../../../src/modules/analysis/domain/ports/analysis.repository.port';
+import {
+  RemovedServicePlaceholder as ProjectAccessService,
+  RemovedServicePlaceholder as StalenessService,
+  LegacyAnalysisService as AnalysisService,
+} from './legacy-analysis-facade';
+import {
+  detectSuspicions,
+  type SuspicionColumn,
+} from '../../../../src/modules/analysis/suspicion.util';
+import { evaluateImbalance } from '../../../../src/modules/analysis/stats.util';
+import { computePairCell } from '../../../../src/modules/analysis/correlation.util';
+import { issueExplanation } from '../../../../src/modules/analysis/impact.util';
+import type {
+  AnalysisResultRecord,
+  AnalysisRunRecord,
+} from '../../../../src/modules/analysis/analysis.types';
 
 const P = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const WS = 'cccccccccccccccccccccccc';

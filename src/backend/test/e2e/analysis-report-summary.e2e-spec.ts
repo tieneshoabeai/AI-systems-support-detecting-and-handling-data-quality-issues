@@ -2,23 +2,17 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ExecutionContext, INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AllExceptionsFilter } from '../../src/shared/interfaces/filters/all-exceptions.filter';
-import { TransformInterceptor } from '../../src/shared/interfaces/interceptors/transform.interceptor';
+import {
+  TransformInterceptor,
+} from '../../src/shared/interfaces/interceptors/transform.interceptor';
 import { RequestIdMiddleware } from '../../src/shared/interfaces/middleware/request-id.middleware';
 import { JwtAuthGuard } from '../../src/shared/interfaces/guards/jwt-auth.guard';
 import { PoliciesGuard } from '../../src/shared/interfaces/casl/policies.guard';
-import { AnalysisController } from '../../src/modules/analysis/presentation/controllers/analysis.controller';
-import { SummaryController } from '../../src/modules/analysis/presentation/controllers/summary.controller';
-import { ReportController } from '../../src/modules/analysis/presentation/controllers/report.controller';
-import { RunAnalysisHandler } from '../../src/modules/analysis/application/commands/run-analysis.handler';
-import { GetResultHandler } from '../../src/modules/analysis/application/queries/get-result.handler';
-import { GetJobHandler } from '../../src/modules/analysis/application/queries/get-job.handler';
-import { RetryJobHandler } from '../../src/modules/analysis/application/commands/retry-job.handler';
-import { IngestAiResultHandler } from '../../src/modules/analysis/application/commands/ingest-ai-result.handler';
-import { CreateSummaryHandler } from '../../src/modules/analysis/application/commands/create-summary.handler';
-import { GetSummaryHandler } from '../../src/modules/analysis/application/queries/get-summary.handler';
-import { RequestReportHandler } from '../../src/modules/analysis/application/commands/request-report.handler';
-import { GetReportFileMetaHandler } from '../../src/modules/analysis/application/queries/get-report-file-meta.handler';
-import { DownloadReportFileHandler } from '../../src/modules/analysis/application/queries/download-report-file.handler';
+import { AnalysisController } from '../../src/modules/analysis/analysis.controller';
+import { SummaryController } from '../../src/modules/analysis/summary.controller';
+import { ReportController } from '../../src/modules/analysis/report.controller';
+import { AnalysisService } from '../../src/modules/analysis/analysis.service';
+import { AnalysisReportService } from '../../src/modules/analysis/analysis-report.service';
 import { AUDIT_LOGGER_PORT } from '../../src/modules/audit';
 
 const MOCK_USER = { userId: '507f1f77bcf86cd799439011', email: 'a@test.local', role: 'analyst', sessionId: 'sess-1' };
@@ -48,16 +42,26 @@ describe('E2E — Analysis + Summary + Report', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AnalysisController, SummaryController, ReportController],
       providers: [
-        { provide: RunAnalysisHandler, useValue: run },
-        { provide: GetResultHandler, useValue: result },
-        { provide: GetJobHandler, useValue: job },
-        { provide: RetryJobHandler, useValue: retry },
-        { provide: IngestAiResultHandler, useValue: ingest },
-        { provide: CreateSummaryHandler, useValue: sumC },
-        { provide: GetSummaryHandler, useValue: sumG },
-        { provide: RequestReportHandler, useValue: repR },
-        { provide: GetReportFileMetaHandler, useValue: repM },
-        { provide: DownloadReportFileHandler, useValue: repD },
+        {
+          provide: AnalysisService,
+          useValue: {
+            runAnalysis: run.execute,
+            getResult: result.execute,
+            getJob: job.execute,
+            retryJob: retry.execute,
+            ingestAiResult: ingest.execute,
+          },
+        },
+        {
+          provide: AnalysisReportService,
+          useValue: {
+            createSummary: sumC.execute,
+            getSummary: sumG.execute,
+            requestReport: repR.execute,
+            getReportFileMeta: repM.execute,
+            downloadReportFile: repD.execute,
+          },
+        },
         { provide: AUDIT_LOGGER_PORT, useValue: { log: jest.fn() } },
       ],
     })

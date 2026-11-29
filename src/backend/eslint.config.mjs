@@ -3,7 +3,8 @@
  * ESLint flat config — Data Quality Backend
  *
  * Nguyên tắc cốt lõi (xem edit/03_yeu_cau_chat_luong_code_clean_architecture.md):
- *   - "Mũi tên phụ thuộc luôn hướng vào trong": infrastructure → application → domain
+ *   - "Mũi tên phụ thuộc luôn hướng vào trong": repository/adapter → service → types/util
+ *     (module phẳng — tầng nhận biết qua hậu tố tên file)
  *   - domain không được chạm framework (NestJS/Mongoose/Kafka/S3…)
  *   - Không `any` — bổ sung cho `test/zero-any.spec.ts`
  *
@@ -32,6 +33,17 @@ const INFRA_LIBS = [
   'busboy',
   'passport*',
   'express',
+];
+
+/** File persistence/adapter trong cùng module — service và types không được chạm. */
+const PERSISTENCE_FILES = ['./*.repository', './*.schema', './*.adapter', './*.strategy'];
+
+/** Import chéo module chỉ qua `../<module>` (index.ts) hoặc `../<module>/<module>.module`. */
+const MM2_PATTERNS = [
+  {
+    regex: '^\\.\\./(?!\\.\\./)([a-z-]+)/(?!\\1\\.module$).+',
+    message: 'Chỉ import module khác qua public contract `../<ten-module>`. (Modular Monolith — MM2)',
+  },
 ];
 
 export default tseslint.config(
@@ -97,64 +109,6 @@ export default tseslint.config(
     },
   },
 
-  // ── CA1: domain không được import framework / tầng ngoài ─────────────────
-  {
-    files: ['src/modules/*/domain/**/*.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: [
-                // Tầng trong không được biết tầng ngoài.
-                '../application/**',
-                '../infrastructure/**',
-                '../../application/**',
-                '../../infrastructure/**',
-                '../../../application/**',
-                '../../../infrastructure/**',
-                // Framework & hạ tầng.
-                ...INFRA_LIBS,
-              ],
-              message:
-                'Tầng domain không được phụ thuộc tầng ngoài hoặc framework (Clean Architecture — Dependency Rule).',
-            },
-          ],
-        },
-      ],
-    },
-  },
-
-  // ── CA2: application không được import infrastructure ────────────────────
-  {
-    files: ['src/modules/*/application/**/*.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          patterns: [
-            {
-              group: [
-                '../infrastructure/**',
-                '../../infrastructure/**',
-                '../../../infrastructure/**',
-                'mongoose',
-                '@aws-sdk/*',
-                'kafkajs',
-                'socket.io',
-                'ioredis',
-                'busboy',
-              ],
-              message:
-                'Tầng application không được import infrastructure hay thư viện hạ tầng (Clean Architecture — Dependency Rule).',
-            },
-          ],
-        },
-      ],
-    },
-  },
-
   // ── CA5: shared không được biết module nghiệp vụ ─────────────────────────
   // Hiện `shared/events` cần `REALTIME_PORT` (token runtime) để đẩy realtime →
   // đây là vi phạm thật, để `warn` cho tới khi Bước 4 (L3a) tách contract ra `shared/`.
@@ -181,35 +135,54 @@ export default tseslint.config(
     },
   },
 
-  // ── MM2: cấm deep cross-module import (Modular Monolith) ───────────────
-  // Chỉ chặn import sâu vào tầng nội bộ của module KHÁC
-  // (domain/application/infrastructure/presentation).
-  // Cho phép: import nội bộ cùng module (`../../domain/...`), public contract
-  // (`../datasets`), và wiring module NestJS (`../workspaces/workspaces.module`).
+  // ── MM2 + CA1 + CA2: module phẳng (ADR-0003) ────────────────────────────
+  // Flat config: khối sau GHI ĐÈ `no-restricted-imports` của khối trước ⇒ khối
+  // hẹp hơn (CA1/CA2) phải đứng sau và gộp luôn MM2_PATTERNS.
   {
     files: ['src/modules/**/*.ts'],
+    rules: { 'no-restricted-imports': ['error', { patterns: MM2_PATTERNS }] },
+  },
+  {
+    files: ['src/modules/*/*.types.ts', 'src/modules/*/*.util.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
         {
           patterns: [
+            ...MM2_PATTERNS,
             {
-              regex: '^\\.\\./(analysis|audit|auth|data-view|datasets|feedback|issues|notifications|overview|projects|realtime|users|workspaces)/(domain|application|infrastructure|presentation)/.+',
-              message:
-                'Module không được import trực tiếp file của module khác. ' +
-                'Chỉ import qua public contract: `../<ten-module>`. (Modular Monolith — MM2)',
+              group: [...INFRA_LIBS, ...PERSISTENCE_FILES, './*.service', './*.loader', './*.subscriber'],
+              message: 'CA1: types/util phải thuần, không phụ thuộc framework, service hay persistence.',
             },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: [
+      'src/modules/*/*.service.ts',
+      'src/modules/*/*.utils.ts',
+      'src/modules/*/*.loader.ts',
+      'src/modules/*/*.subscriber.ts',
+    ],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            ...MM2_PATTERNS,
             {
-              regex: '^\\.\\./\\.\\./(analysis|audit|auth|data-view|datasets|feedback|issues|notifications|overview|projects|realtime|users|workspaces)/(domain|application|infrastructure|presentation)/.+',
-              message:
-                'Module không được import trực tiếp file của module khác. ' +
-                'Chỉ import qua public contract: `../../<ten-module>`. (Modular Monolith — MM2)',
-            },
-            {
-              regex: '^\\.\\./\\.\\./\\.\\./(analysis|audit|auth|data-view|datasets|feedback|issues|notifications|overview|projects|realtime|users|workspaces)/(domain|application|infrastructure|presentation)/.+',
-              message:
-                'Module không được import trực tiếp file của module khác. ' +
-                'Chỉ import qua public contract. (Modular Monolith — MM2)',
+              group: [
+                ...PERSISTENCE_FILES,
+                'mongoose',
+                '@aws-sdk/*',
+                'kafkajs',
+                'socket.io',
+                'ioredis',
+                'busboy',
+              ],
+              message: 'CA2: service chỉ dùng port, không import repository/schema/adapter hay thư viện hạ tầng.',
             },
           ],
         },

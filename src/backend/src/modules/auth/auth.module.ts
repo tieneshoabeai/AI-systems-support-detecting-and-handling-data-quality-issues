@@ -9,29 +9,19 @@ import {
   AUTH_TOKEN_ISSUER_PORT,
   AUTH_USER_LOOKUP_PORT,
   PASSWORD_HASHER_PORT,
-} from './domain/ports/auth-session.port';
-import { AuthController } from './presentation/controllers/auth.controller';
-import { JwtStrategy } from './infrastructure/auth/jwt.strategy';
-import { BcryptHasherAdapter } from './infrastructure/security/bcrypt-hasher.adapter';
-import { EnvAuthSessionPolicyAdapter } from './infrastructure/security/env-auth-session-policy.adapter';
-import { JwtIssuerAdapter } from './infrastructure/security/jwt-issuer.adapter';
-import { UsersAuthLookupAdapter } from './infrastructure/security/users-auth-lookup.adapter';
-import { UsersAuthSessionAdapter } from './infrastructure/security/users-auth-session.adapter';
-import { ChangePasswordHandler } from './application/commands/change-password.handler';
-import { ForgotPasswordHandler } from './application/commands/forgot-password.handler';
-import { GetSessionByIdHandler } from './application/queries/get-session-by-id.handler';
-import { GetSessionsHandler } from './application/queries/get-sessions.handler';
-import { LoginHandler } from './application/commands/login.handler';
-import { LoginWithGoogleHandler } from './application/commands/login-with-google.handler';
-import { GOOGLE_OAUTH_PORT } from './domain/ports/google-oauth.port';
-import { GoogleOAuthAdapter } from './infrastructure/security/google-oauth.adapter';
-import { LogoutHandler } from './application/commands/logout.handler';
-import { RefreshAccessTokenHandler } from './application/commands/refresh-access-token.handler';
-import { RegisterHandler } from './application/commands/register.handler';
-import { ResetPasswordHandler } from './application/commands/reset-password.handler';
-import { RevokeSessionHandler } from './application/commands/revoke-session.handler';
-import { SecurityAlertService } from './application/security-alert.service';
-import { AdminBootstrapService } from './application/admin-bootstrap.service';
+  GOOGLE_OAUTH_PORT,
+} from './auth.types';
+import { AuthController } from './auth.controller';
+import { JwtStrategy } from './jwt.strategy';
+import { BcryptHasherAdapter } from './bcrypt-hasher.adapter';
+import { EnvAuthSessionPolicyAdapter } from './env-auth-session-policy.adapter';
+import { JwtIssuerAdapter } from './jwt-issuer.adapter';
+import { UsersAuthLookupAdapter } from './users-auth-lookup.adapter';
+import { UsersAuthSessionAdapter } from './users-auth-session.adapter';
+import { AuthService } from './auth.service';
+import { GoogleOAuthAdapter } from './google-oauth.adapter';
+import { SecurityAlertService } from './security-alert.service';
+import { AdminBootstrapService } from './admin-bootstrap.service';
 
 @Module({
   imports: [
@@ -52,19 +42,9 @@ import { AdminBootstrapService } from './application/admin-bootstrap.service';
   ],
   controllers: [AuthController],
   providers: [
-    ChangePasswordHandler,
-    ForgotPasswordHandler,
+    AuthService,
     SecurityAlertService,
     AdminBootstrapService,
-    LoginHandler,
-    LoginWithGoogleHandler,
-    LogoutHandler,
-    RefreshAccessTokenHandler,
-    RegisterHandler,
-    ResetPasswordHandler,
-    RevokeSessionHandler,
-    GetSessionByIdHandler,
-    GetSessionsHandler,
     JwtStrategy,
     BcryptHasherAdapter,
     { provide: PASSWORD_HASHER_PORT, useExisting: BcryptHasherAdapter },

@@ -8,12 +8,20 @@
  * (tu phat hien mau thuan du lieu duoi dang Nghi van; DQ-05 van chua danh gia).
  * Mock noi bo, khong qua HTTP/CASL.
  */
-import { RemovedServicePlaceholder as ProjectAccessService } from './legacy-analysis-facade';
-import { RemovedServicePlaceholder as StalenessService } from './legacy-analysis-facade';
-import { LegacyAnalysisService as AnalysisService } from './legacy-analysis-facade';
-import { buildReportSections } from '../../../../src/modules/analysis/application/report-content.util';
-import { detectSuspicions, type SuspicionColumn } from '../../../../src/modules/analysis/domain/suspicion.util';
-import type { AnalysisResultRecord, AnalysisRunRecord } from '../../../../src/modules/analysis/domain/ports/analysis.repository.port';
+import {
+  RemovedServicePlaceholder as ProjectAccessService,
+  RemovedServicePlaceholder as StalenessService,
+  LegacyAnalysisService as AnalysisService,
+} from './legacy-analysis-facade';
+import { buildReportSections } from '../../../../src/modules/analysis/report-content.util';
+import {
+  detectSuspicions,
+  type SuspicionColumn,
+} from '../../../../src/modules/analysis/suspicion.util';
+import type {
+  AnalysisResultRecord,
+  AnalysisRunRecord,
+} from '../../../../src/modules/analysis/analysis.types';
 
 const P = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const WS = 'cccccccccccccccccccccccc';

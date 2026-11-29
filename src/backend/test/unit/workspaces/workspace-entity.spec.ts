@@ -1,4 +1,4 @@
-import { Workspace } from '../../../src/modules/workspaces/domain/entities/workspace.entity';
+import { Workspace } from '../../../src/modules/workspaces/workspaces.types';
 import {
   ConflictError,
   ForbiddenError,

@@ -1,8 +1,10 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { Types } from 'mongoose';
-import { FEEDBACK_REPOSITORY_PORT } from '../../../src/modules/feedback/feedback.types';
-import { Feedback as FeedbackEntity } from '../../../src/modules/feedback/feedback.types';
-import { ANALYSIS_REPOSITORY_PORT } from '../../../src/modules/analysis/domain/ports/analysis.repository.port';
+import {
+  FEEDBACK_REPOSITORY_PORT,
+  Feedback as FeedbackEntity,
+} from '../../../src/modules/feedback/feedback.types';
+import { ANALYSIS_REPOSITORY_PORT } from '../../../src/modules/analysis/analysis.types';
 import { PROJECT_ACCESS_PORT } from '../../../src/modules/projects';
 import { WORKSPACE_ACCESS_PORT } from '../../../src/modules/workspaces';
 import { USER_REPOSITORY_PORT } from '../../../src/modules/users';

@@ -14,16 +14,14 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ExecutionContext, INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AllExceptionsFilter } from '../../src/shared/interfaces/filters/all-exceptions.filter';
-import { TransformInterceptor } from '../../src/shared/interfaces/interceptors/transform.interceptor';
+import {
+  TransformInterceptor,
+} from '../../src/shared/interfaces/interceptors/transform.interceptor';
 import { RequestIdMiddleware } from '../../src/shared/interfaces/middleware/request-id.middleware';
 import { JwtAuthGuard } from '../../src/shared/interfaces/guards/jwt-auth.guard';
 import { PoliciesGuard } from '../../src/shared/interfaces/casl/policies.guard';
-import { AnalysisController } from '../../src/modules/analysis/presentation/controllers/analysis.controller';
-import { RunAnalysisHandler } from '../../src/modules/analysis/application/commands/run-analysis.handler';
-import { GetResultHandler } from '../../src/modules/analysis/application/queries/get-result.handler';
-import { GetJobHandler } from '../../src/modules/analysis/application/queries/get-job.handler';
-import { RetryJobHandler } from '../../src/modules/analysis/application/commands/retry-job.handler';
-import { IngestAiResultHandler } from '../../src/modules/analysis/application/commands/ingest-ai-result.handler';
+import { AnalysisController } from '../../src/modules/analysis/analysis.controller';
+import { AnalysisService } from '../../src/modules/analysis/analysis.service';
 import { AUDIT_LOGGER_PORT } from '../../src/modules/audit';
 
 const MOCK_USER = {
@@ -50,11 +48,16 @@ describe('E2E — Analysis API (Phân tích dữ liệu)', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AnalysisController],
       providers: [
-        { provide: RunAnalysisHandler, useValue: runAnalysisHandler },
-        { provide: GetResultHandler, useValue: getResultHandler },
-        { provide: GetJobHandler, useValue: getJobHandler },
-        { provide: RetryJobHandler, useValue: retryJobHandler },
-        { provide: IngestAiResultHandler, useValue: ingestAiResultHandler },
+        {
+          provide: AnalysisService,
+          useValue: {
+            runAnalysis: runAnalysisHandler.execute,
+            getResult: getResultHandler.execute,
+            getJob: getJobHandler.execute,
+            retryJob: retryJobHandler.execute,
+            ingestAiResult: ingestAiResultHandler.execute,
+          },
+        },
         { provide: AUDIT_LOGGER_PORT, useValue: { log: jest.fn() } },
       ],
     })

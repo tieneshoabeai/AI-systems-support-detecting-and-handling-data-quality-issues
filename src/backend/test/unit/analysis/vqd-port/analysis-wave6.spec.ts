@@ -8,14 +8,26 @@
  * Fake repository/service (khong can Mongo).
  */
 import { PayloadTooLargeException } from '@nestjs/common';
-import { RemovedServicePlaceholder as ProjectAccessService } from './legacy-analysis-facade';
-import { RemovedServicePlaceholder as StalenessService } from './legacy-analysis-facade';
-import { LegacyAnalysisService as AnalysisService } from './legacy-analysis-facade';
+import {
+  RemovedServicePlaceholder as ProjectAccessService,
+  RemovedServicePlaceholder as StalenessService,
+  LegacyAnalysisService as AnalysisService,
+} from './legacy-analysis-facade';
+import {
+  RunAnalysisSchema as AnalysisConfigSchema,
+} from '../../../../src/modules/analysis/analysis.controller';
+import {
+  boxPlot,
+  categoryTopN,
+  clampChartTopN,
+  histogram,
+} from '../../../../src/shared/domain/utils/chart-data.util';
+import { outlierSeverity, rateSeverity } from '../../../../src/modules/analysis/impact.util';
+import type {
+  AnalysisResultRecord,
+  AnalysisRunRecord,
+} from '../../../../src/modules/analysis/analysis.types';
 // OPEN-06: không còn AnalysisConfigSchema; top_n / chart_top_n nay nằm trong RunAnalysisSchema.
-import { RunAnalysisSchema as AnalysisConfigSchema } from '../../../../src/modules/analysis/presentation/dtos/run-analysis.dto';
-import { boxPlot, categoryTopN, clampChartTopN, histogram } from '../../../../src/shared/domain/utils/chart-data.util';
-import { outlierSeverity, rateSeverity } from '../../../../src/modules/analysis/domain/impact.util';
-import type { AnalysisResultRecord, AnalysisRunRecord } from '../../../../src/modules/analysis/domain/ports/analysis.repository.port';
 
 const P = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const WS = 'cccccccccccccccccccccccc';

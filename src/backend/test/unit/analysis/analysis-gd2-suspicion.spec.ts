@@ -4,20 +4,23 @@
  * Port từ `Vqd_BE` (Đợt G/H/I) nhưng test trực tiếp các hàm thuần trong `domain/`
  * (không qua service/CQRS) — đúng kiểu unit test của wave5 hiện có.
  */
-import { isMissingToken, MISSING_TOKENS } from '../../../src/shared/domain/utils/missing-tokens.util';
+import {
+  isMissingToken,
+  MISSING_TOKENS,
+} from '../../../src/shared/domain/utils/missing-tokens.util';
 import {
   detectSuspicions,
   type SuspicionColumn,
-} from '../../../src/modules/analysis/domain/suspicion.util';
+} from '../../../src/modules/analysis/suspicion.util';
 import {
   computeDq03,
   dateOrderOf,
   isMissingCell,
   isValidByType,
-} from '../../../src/modules/analysis/domain/dq.util';
-import { toCategory, computePairCell } from '../../../src/modules/analysis/domain/correlation.util';
-import { describeColumn, evaluateImbalance } from '../../../src/modules/analysis/domain/stats.util';
-import { maskForAi, toShapePattern } from '../../../src/modules/analysis/domain/pii-mask.util';
+} from '../../../src/modules/analysis/dq.util';
+import { toCategory, computePairCell } from '../../../src/modules/analysis/correlation.util';
+import { describeColumn, evaluateImbalance } from '../../../src/modules/analysis/stats.util';
+import { maskForAi, toShapePattern } from '../../../src/modules/analysis/pii-mask.util';
 
 const sc = (
   name: string,

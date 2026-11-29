@@ -25,11 +25,13 @@ import {
   PayloadTooLargeException,
 } from '@nestjs/common';
 import { DomainError } from '../../../../src/shared/domain/errors/domain-error';
-import { httpStatusForErrorCode } from '../../../../src/shared/interfaces/errors/error-http-mapping';
-import { RunAnalysisHandler } from '../../../../src/modules/analysis/application/commands/run-analysis.handler';
-import { RetryJobHandler } from '../../../../src/modules/analysis/application/commands/retry-job.handler';
-import { CreateSummaryHandler } from '../../../../src/modules/analysis/application/commands/create-summary.handler';
-import type { RunAnalysisInput } from '../../../../src/modules/analysis/application/analysis.types';
+import {
+  httpStatusForErrorCode,
+} from '../../../../src/shared/interfaces/errors/error-http-mapping';
+import { AnalysisService } from '../../../../src/modules/analysis/analysis.service';
+import { AnalysisReportService } from '../../../../src/modules/analysis/analysis-report.service';
+import type { RunAnalysisInput } from '../../../../src/modules/analysis/analysis.types';
+import { makeService } from '../../../helpers/make-service';
 
 type Obj = Record<string, unknown>;
 
@@ -105,8 +107,8 @@ export class RemovedServicePlaceholder {
  * `access`, `staleness`, `outbox`, `notifications` không còn được handler dùng.
  */
 export class LegacyAnalysisService {
-  private readonly run: RunAnalysisHandler;
-  private readonly retry: RetryJobHandler;
+  private readonly run: AnalysisService;
+  private readonly retry: AnalysisService;
 
   constructor(
     repo: object,
@@ -124,28 +126,28 @@ export class LegacyAnalysisService {
     const r = withDefaults(repo) as never;
     const p = withDefaults(projects, { setHasDataset: () => true }) as never;
     const d = withDefaults(datasets, { findById: () => null, findByProject: () => null }) as never;
-    this.run = new RunAnalysisHandler(p, d, r, records as never, rag as never, config as never, realtime as never);
-    this.retry = new RetryJobHandler(r);
+    this.run = new AnalysisService(p, d, r, records as never, rag as never, config as never, realtime as never);
+    this.retry = makeService(AnalysisService, { analysisRepository: r });
   }
 
   runAnalysis(projectId: string, dto: RunAnalysisInput, userId?: string): Promise<Obj> {
-    return call(() => this.run.execute(projectId, dto, userId));
+    return call(() => this.run.runAnalysis(projectId, dto, userId));
   }
   retryJob(jobId: string): Promise<Obj> {
-    return call(() => this.retry.execute(jobId));
+    return call(() => this.retry.retryJob(jobId));
   }
 }
 
 /** `SummaryService` cũ: `(repo, projects, staleness)`. */
 export class LegacySummaryService {
-  private readonly create: CreateSummaryHandler;
+  private readonly create: AnalysisReportService;
 
   constructor(repo: object, projects: object, _staleness?: unknown) {
     const r = withDefaults(repo) as never;
     const p = withDefaults(projects) as never;
-    this.create = new CreateSummaryHandler(p, r);
+    this.create = makeService(AnalysisReportService, { projects: p, analysisRepository: r });
   }
   createSummary(projectId: string): Promise<Obj> {
-    return call(() => this.create.execute(projectId));
+    return call(() => this.create.createSummary(projectId));
   }
 }

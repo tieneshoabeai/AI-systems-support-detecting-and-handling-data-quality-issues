@@ -16,24 +16,18 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
-import { UserSchema, type IUser } from '../../src/modules/users/infrastructure/persistence/user.schema';
-import { UserSessionSchema, type IUserSession } from '../../src/modules/users/infrastructure/persistence/user-session.schema';
-import {
-  WorkspaceSchema,
-  type IWorkspace,
-} from '../../src/modules/workspaces/infrastructure/persistence/workspace.schema';
+import { UserSchema, type IUser } from '../../src/modules/users/user.schema';
+import { UserSessionSchema, type IUserSession } from '../../src/modules/users/user-session.schema';
+import { WorkspaceSchema, type IWorkspace } from '../../src/modules/workspaces/workspace.schema';
 import {
   NotificationSchema,
   type INotification,
 } from '../../src/modules/notifications/notifications.schema';
-import {
-  IssueReportSchema,
-  type IIssueReport,
-} from '../../src/modules/issues/infrastructure/persistence/issue-report.schema';
-import { UsersRepository } from '../../src/modules/users/infrastructure/persistence/users.repository';
-import { WorkspacesRepository } from '../../src/modules/workspaces/infrastructure/persistence/workspaces.repository';
+import { IssueReportSchema, type IIssueReport } from '../../src/modules/issues/issue-report.schema';
+import { UsersRepository } from '../../src/modules/users/users.repository';
+import { WorkspacesRepository } from '../../src/modules/workspaces/workspaces.repository';
 import { NotificationsRepository } from '../../src/modules/notifications/notifications.repository';
-import { IssuesRepository } from '../../src/modules/issues/infrastructure/persistence/issues.repository';
+import { IssuesRepository } from '../../src/modules/issues/issues.repository';
 import { parseListCursor } from '../../src/shared/domain/pagination/keyset-cursor';
 import { detectInfra, openTestConnection } from '../helpers/test-infra';
 

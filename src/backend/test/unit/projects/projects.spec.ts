@@ -1,12 +1,11 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { Types } from 'mongoose';
-import { PROJECT_REPOSITORY_PORT } from '../../../src/modules/projects/domain/ports/project.repository.port';
-import { WORKSPACE_REPOSITORY_PORT } from '../../../src/modules/workspaces/domain/ports/workspace.repository.port';
+import { PROJECT_REPOSITORY_PORT, Project } from '../../../src/modules/projects/projects.types';
+import { WORKSPACE_REPOSITORY_PORT } from '../../../src/modules/workspaces/workspaces.types';
 import { OUTBOX_PORT } from '../../../src/shared/application/ports/outbox.port';
 import { TRANSACTION_PORT } from '../../../src/shared/application/ports/transaction.port';
 import { fakeTransaction } from '../../helpers/transaction';
-import { USER_REPOSITORY_PORT } from '../../../src/modules/users/domain/ports/user.repository.port';
-import { Project } from '../../../src/modules/projects/domain/entities/project.entity';
+import { USER_REPOSITORY_PORT } from '../../../src/modules/users/users.types';
 import { CursorCodec } from '../../../src/shared/domain/pagination/cursor-codec';
 import { createHandlerProxy, type ProxyOf } from '../../helpers/handler-proxy';
 import { projectsHandlers } from '../../helpers/module-handlers';

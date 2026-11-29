@@ -25,9 +25,8 @@
  */
 import './lib/load-env';
 import mongoose from 'mongoose';
-import { coerceValue } from '../src/modules/datasets/domain/value-objects/value-coercion.vo';
-import type { ColumnDataType } from '../src/modules/datasets/domain/value-objects/column-type.vo';
-import { storageKeyForDataset } from '../src/modules/datasets/domain/value-objects/dataset-limits.vo';
+import { coerceValue } from '../src/modules/datasets/value-coercion.util';
+import { type ColumnDataType, storageKeyForDataset } from '../src/modules/datasets/datasets.types';
 import { createCliStorage } from './lib/cli-storage';
 
 /** `mongoose.Connection['db']` la `mongo.Db | undefined` -> NonNullable de loai undefined. */

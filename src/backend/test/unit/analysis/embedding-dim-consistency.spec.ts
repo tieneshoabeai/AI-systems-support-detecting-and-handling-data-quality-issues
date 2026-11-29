@@ -20,21 +20,15 @@
  * migration**, thay vì so sánh hai giá trị hardcode với nhau.
  */
 import { ConfigService } from '@nestjs/config';
-import { RagFewShotService } from '../../../src/modules/analysis/application/services/rag-few-shot.service';
-import {
-  cosineSimilarity,
-  embedText,
-} from '../../../src/modules/analysis/domain/rag-few-shot.util';
+import { RagFewShotService } from '../../../src/modules/analysis/rag-few-shot.service';
+import { cosineSimilarity, embedText } from '../../../src/modules/analysis/rag-few-shot.util';
 import {
   DEFAULT_EMBEDDING_DIM,
   MAX_EMBEDDING_DIM,
   normalizeEmbeddingDim,
 } from '../../../src/shared/domain/utils/embedding-dim.util';
 import { EnvironmentSchema } from '../../../src/shared/infrastructure/config/env.validation';
-import {
-  embeddingDimFromEnv,
-  runFewShotScrub,
-} from '../../../scripts/lib/few-shot-scrub';
+import { embeddingDimFromEnv, runFewShotScrub } from '../../../scripts/lib/few-shot-scrub';
 
 describe('OPEN-FB-02 — chiều embedding RAG thống nhất giữa runtime và migration', () => {
   /** Dựng `ConfigService` giả với giá trị đã qua `validate` (giống runtime thật). */

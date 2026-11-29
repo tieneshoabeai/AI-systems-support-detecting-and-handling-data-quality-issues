@@ -13,9 +13,9 @@ import {
   ANALYSIS_ROLES,
   inferColumnRoles,
   isRoleAllowedForType,
-} from '../../../src/modules/analysis/domain/column-role.util';
-import { skewnessOf } from '../../../src/modules/analysis/domain/stats.util';
-import { detectOutliers } from '../../../src/modules/analysis/domain/dq.util';
+} from '../../../src/modules/analysis/column-role.util';
+import { skewnessOf } from '../../../src/modules/analysis/stats.util';
+import { detectOutliers } from '../../../src/modules/analysis/dq.util';
 
 describe('GĐ7.1 — inferColumnRoles: vai trò do hệ thống suy (OPEN-06 — không còn ghi đè thủ công)', () => {
   const cols = [

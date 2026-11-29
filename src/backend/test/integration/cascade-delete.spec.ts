@@ -15,34 +15,34 @@
  * pnpm run test:infra:up
  * ```
  */
+import { ConfigService } from '@nestjs/config';
+import { stubProviders } from '../helpers/make-service';
+import { USER_REPOSITORY_PORT } from '../../src/modules/users';
+import { WORKSPACE_REPOSITORY_PORT } from '../../src/modules/workspaces';
+import { PROJECT_ACCESS_PORT } from '../../src/modules/projects';
+import { OUTBOX_PORT } from '../../src/shared/application/ports/outbox.port';
+import { TRANSACTION_PORT } from '../../src/shared/application/ports/transaction.port';
+import { SchemaInferenceService } from '../../src/modules/datasets/schema-inference.service';
+import { DatasetFindingService } from '../../src/modules/datasets/dataset-finding.service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
-import { WorkspacesRepository } from '../../src/modules/workspaces/infrastructure/persistence/workspaces.repository';
-import { ProjectsRepository } from '../../src/modules/projects/infrastructure/persistence/projects.repository';
-import { DatasetsRepository } from '../../src/modules/datasets/infrastructure/persistence/datasets.repository';
-import { CascadeWorkspaceProjectsHandler } from '../../src/modules/projects/application/commands/cascade-workspace-projects.handler';
-import { CascadeProjectDatasetsHandler } from '../../src/modules/datasets/application/commands/cascade-project-datasets.handler';
-import {
-  WorkspaceSchema,
-  type IWorkspace,
-} from '../../src/modules/workspaces/infrastructure/persistence/workspace.schema';
-import {
-  ProjectSchema,
-  type IProject,
-} from '../../src/modules/projects/infrastructure/persistence/project.schema';
-import {
-  DatasetSchema,
-  type IDataset,
-} from '../../src/modules/datasets/infrastructure/persistence/dataset.schema';
+import { WorkspacesRepository } from '../../src/modules/workspaces/workspaces.repository';
+import { ProjectsRepository } from '../../src/modules/projects/projects.repository';
+import { DatasetsRepository } from '../../src/modules/datasets/datasets.repository';
+import { ProjectsService } from '../../src/modules/projects/projects.service';
+import { DatasetsService } from '../../src/modules/datasets/datasets.service';
+import { WorkspaceSchema, type IWorkspace } from '../../src/modules/workspaces/workspace.schema';
+import { ProjectSchema, type IProject } from '../../src/modules/projects/project.schema';
+import { DatasetSchema, type IDataset } from '../../src/modules/datasets/dataset.schema';
 import {
   DatasetRecordSchema,
   type IDatasetRecord,
-} from '../../src/modules/datasets/infrastructure/persistence/dataset-record.schema';
+} from '../../src/modules/datasets/dataset-record.schema';
 import { STORAGE_PORT, type StoragePort } from '../../src/shared/application/ports/storage.port';
 import { WORKSPACE_ACCESS_PORT, type WorkspaceAccessPort } from '../../src/modules/workspaces';
-import { PROJECT_REPOSITORY_PORT } from '../../src/modules/projects/domain/ports/project.repository.port';
-import { DATASET_REPOSITORY_PORT } from '../../src/modules/datasets/domain/ports/dataset.repository.port';
+import { PROJECT_REPOSITORY_PORT } from '../../src/modules/projects/projects.types';
+import { DATASET_REPOSITORY_PORT } from '../../src/modules/datasets/datasets.types';
 import { detectInfra, openTestConnection } from '../helpers/test-infra';
 
 describe('B2.3 — cascade xóa Workspace → Project → Dataset → Records', () => {
@@ -53,8 +53,8 @@ describe('B2.3 — cascade xóa Workspace → Project → Dataset → Records', 
   let recordModel: Model<IDatasetRecord>;
   let workspaces: WorkspacesRepository;
   let datasets: DatasetsRepository;
-  let cascadeProjects: CascadeWorkspaceProjectsHandler;
-  let cascadeDatasets: CascadeProjectDatasetsHandler;
+  let cascadeProjects: ProjectsService;
+  let cascadeDatasets: DatasetsService;
   let storage: StoragePort;
   let workspaceAccess: WorkspaceAccessPort;
 
@@ -95,6 +95,10 @@ describe('B2.3 — cascade xóa Workspace → Project → Dataset → Records', 
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
+        ...stubProviders(USER_REPOSITORY_PORT, WORKSPACE_REPOSITORY_PORT, OUTBOX_PORT, TRANSACTION_PORT, PROJECT_ACCESS_PORT),
+        SchemaInferenceService,
+        DatasetFindingService,
+        { provide: ConfigService, useValue: { get: () => undefined } },
         { provide: getConnectionToken(), useValue: conn },
         { provide: 'WorkspaceModel', useValue: workspaceModel },
         { provide: 'ProjectModel', useValue: projectModel },
@@ -107,15 +111,15 @@ describe('B2.3 — cascade xóa Workspace → Project → Dataset → Records', 
         DatasetsRepository,
         { provide: PROJECT_REPOSITORY_PORT, useExisting: ProjectsRepository },
         { provide: DATASET_REPOSITORY_PORT, useExisting: DatasetsRepository },
-        CascadeWorkspaceProjectsHandler,
-        CascadeProjectDatasetsHandler,
+        ProjectsService,
+        DatasetsService,
       ],
     }).compile();
 
     workspaces = module.get(WorkspacesRepository);
     datasets = module.get(DatasetsRepository);
-    cascadeProjects = module.get(CascadeWorkspaceProjectsHandler);
-    cascadeDatasets = module.get(CascadeProjectDatasetsHandler);
+    cascadeProjects = module.get(ProjectsService);
+    cascadeDatasets = module.get(DatasetsService);
   }, 30000);
 
   afterAll(async () => {
@@ -194,7 +198,7 @@ describe('B2.3 — cascade xóa Workspace → Project → Dataset → Records', 
   it('xóa workspace ⇒ project bên trong cũng bị đánh dấu xóa', async () => {
     const { workspaceId } = await seed();
 
-    const deletedProjects = await cascadeProjects.execute(workspaceId.toHexString());
+    const deletedProjects = await cascadeProjects.cascadeWorkspaceProjects(workspaceId.toHexString());
     expect(deletedProjects).toBe(1);
 
     const prj = await projectModel.findById(workspaceId).lean();
@@ -209,7 +213,7 @@ describe('B2.3 — cascade xóa Workspace → Project → Dataset → Records', 
   it('xóa project ⇒ dataset của project bị đánh dấu xóa + bản ghi bị xóa cứng', async () => {
     const { projectId, datasetId } = await seed();
 
-    const freed = await cascadeDatasets.execute(projectId.toHexString());
+    const freed = await cascadeDatasets.cascadeProjectDatasets(projectId.toHexString());
     expect(freed).toBe(1000);
 
     const ds = await datasetModel.findById(datasetId).lean();
@@ -221,7 +225,7 @@ describe('B2.3 — cascade xóa Workspace → Project → Dataset → Records', 
 
   it('cascade xóa dataset gọi xóa file trên storage', async () => {
     const { projectId, datasetId } = await seed();
-    await cascadeDatasets.execute(projectId.toHexString());
+    await cascadeDatasets.cascadeProjectDatasets(projectId.toHexString());
     expect(storage.deleteFile).toHaveBeenCalledWith(
       `raw_files/${datasetId.toHexString()}.csv`,
     );
@@ -230,19 +234,19 @@ describe('B2.3 — cascade xóa Workspace → Project → Dataset → Records', 
   it('IDEMPOTENT: chạy cascade lần 2 không xóa gì thêm và không trừ trùng dung lượng', async () => {
     const { workspaceId, projectId } = await seed();
 
-    const firstProjects = await cascadeProjects.execute(workspaceId.toHexString());
+    const firstProjects = await cascadeProjects.cascadeWorkspaceProjects(workspaceId.toHexString());
     expect(firstProjects).toBe(1);
 
-    const secondProjects = await cascadeProjects.execute(workspaceId.toHexString());
+    const secondProjects = await cascadeProjects.cascadeWorkspaceProjects(workspaceId.toHexString());
     expect(secondProjects).toBe(0); // không còn project sống
 
-    const firstDatasets = await cascadeDatasets.execute(
+    const firstDatasets = await cascadeDatasets.cascadeProjectDatasets(
       projectId.toHexString(),
       workspaceId.toHexString(),
     );
     expect(firstDatasets).toBe(1000);
 
-    const secondDatasets = await cascadeDatasets.execute(
+    const secondDatasets = await cascadeDatasets.cascadeProjectDatasets(
       projectId.toHexString(),
       workspaceId.toHexString(),
     );
@@ -279,7 +283,7 @@ describe('B2.3 — cascade xóa Workspace → Project → Dataset → Records', 
     (storage.fileExists as unknown as jest.Mock).mockResolvedValue(true);
 
     await expect(
-      cascadeDatasets.execute(projectId.toHexString(), workspaceId.toHexString()),
+      cascadeDatasets.cascadeProjectDatasets(projectId.toHexString(), workspaceId.toHexString()),
     ).rejects.toThrow(/Khong dung xong/);
 
     const incMock = workspaceAccess.incrementStorageUsed as unknown as jest.Mock;
@@ -299,14 +303,14 @@ describe('B2.3 — cascade xóa Workspace → Project → Dataset → Records', 
     (storage.deleteFile as unknown as jest.Mock).mockResolvedValue(false);
     (storage.fileExists as unknown as jest.Mock).mockResolvedValue(true);
     await expect(
-      cascadeDatasets.execute(projectId.toHexString(), workspaceId.toHexString()),
+      cascadeDatasets.cascadeProjectDatasets(projectId.toHexString(), workspaceId.toHexString()),
     ).rejects.toThrow(/Khong dung xong/);
 
     // Lần 2 (retry): R2 đã hồi phục ⇒ xóa được.
     (storage.deleteFile as unknown as jest.Mock).mockResolvedValue(true);
     (storage.fileExists as unknown as jest.Mock).mockResolvedValue(false);
 
-    const freed = await cascadeDatasets.execute(
+    const freed = await cascadeDatasets.cascadeProjectDatasets(
       projectId.toHexString(),
       workspaceId.toHexString(),
     );
@@ -326,9 +330,9 @@ describe('B2.3 — cascade xóa Workspace → Project → Dataset → Records', 
     (storage.deleteFile as unknown as jest.Mock).mockResolvedValue(true);
     (storage.fileExists as unknown as jest.Mock).mockResolvedValue(false);
 
-    await cascadeDatasets.execute(projectId.toHexString(), workspaceId.toHexString());
+    await cascadeDatasets.cascadeProjectDatasets(projectId.toHexString(), workspaceId.toHexString());
     // Lần retry tiếp theo (file đã xóa, cờ đã bật) ⇒ giải phóng 0 byte.
-    const freed = await cascadeDatasets.execute(
+    const freed = await cascadeDatasets.cascadeProjectDatasets(
       projectId.toHexString(),
       workspaceId.toHexString(),
     );

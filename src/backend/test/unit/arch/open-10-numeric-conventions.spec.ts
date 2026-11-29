@@ -15,14 +15,14 @@
  * bị phát hiện ngay, không âm thầm làm lệch kết quả phân tích.
  */
 import * as ss from 'simple-statistics';
-import { describeColumn, skewnessOf } from '../../../src/modules/analysis/domain/stats.util';
-import { detectOutliers } from '../../../src/modules/analysis/domain/dq.util';
+import { describeColumn, skewnessOf } from '../../../src/modules/analysis/stats.util';
+import { detectOutliers } from '../../../src/modules/analysis/dq.util';
 import {
   outlierSeverity,
   rateSeverity,
   THRESHOLDS,
   type OutlierBreakdown,
-} from '../../../src/modules/analysis/domain/impact.util';
+} from '../../../src/modules/analysis/impact.util';
 
 describe('OPEN-10 — Độ lệch chuẩn & phương sai dùng MẪU (n−1)', () => {
   it('describeColumn().stdev khớp ss.sampleStandardDeviation (không phải ss.standardDeviation)', () => {

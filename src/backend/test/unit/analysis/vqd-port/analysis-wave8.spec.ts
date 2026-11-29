@@ -8,17 +8,25 @@
  * (cot ngay trong DQ, ngay hop le chat, nhom Nghi van, goi y nam/thang, vai tro so thap phan).
  * Mock noi bo, khong qua HTTP/CASL.
  */
-import { RemovedServicePlaceholder as ProjectAccessService } from './legacy-analysis-facade';
-import { RemovedServicePlaceholder as StalenessService } from './legacy-analysis-facade';
-import { LegacyAnalysisService as AnalysisService } from './legacy-analysis-facade';
-import { LegacySummaryService as SummaryService } from './legacy-analysis-facade';
-import { buildReportSections } from '../../../../src/modules/analysis/application/report-content.util';
-import { parseStrictDate, detectDayMonthOrder } from '../../../../src/modules/analysis/domain/date-parse.util';
-import { detectSuspicions } from '../../../../src/modules/analysis/domain/suspicion.util';
-import { inferColumnRole } from '../../../../src/modules/analysis/domain/column-role.util';
-import { computeDq03 } from '../../../../src/modules/analysis/domain/dq.util';
+import {
+  RemovedServicePlaceholder as ProjectAccessService,
+  RemovedServicePlaceholder as StalenessService,
+  LegacyAnalysisService as AnalysisService,
+  LegacySummaryService as SummaryService,
+} from './legacy-analysis-facade';
+import { buildReportSections } from '../../../../src/modules/analysis/report-content.util';
+import {
+  parseStrictDate,
+  detectDayMonthOrder,
+} from '../../../../src/modules/analysis/date-parse.util';
+import { detectSuspicions } from '../../../../src/modules/analysis/suspicion.util';
+import { inferColumnRole } from '../../../../src/modules/analysis/column-role.util';
+import { computeDq03 } from '../../../../src/modules/analysis/dq.util';
 import { isMissingToken } from '../../../../src/shared/domain/utils/missing-tokens.util';
-import type { AnalysisResultRecord, AnalysisRunRecord } from '../../../../src/modules/analysis/domain/ports/analysis.repository.port';
+import type {
+  AnalysisResultRecord,
+  AnalysisRunRecord,
+} from '../../../../src/modules/analysis/analysis.types';
 
 const P = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const WS = 'cccccccccccccccccccccccc';

@@ -11,8 +11,10 @@
  */
 import { Test, TestingModule } from '@nestjs/testing';
 import { Types } from 'mongoose';
-import { RECORD_QUERY_PORT } from '../../../src/modules/datasets/domain/ports/record-query.port';
-import { DATASET_REPOSITORY_PORT } from '../../../src/modules/datasets/domain/ports/dataset.repository.port';
+import {
+  RECORD_QUERY_PORT,
+  DATASET_REPOSITORY_PORT,
+} from '../../../src/modules/datasets/datasets.types';
 import {
   boxPlot,
   categoryTopN,

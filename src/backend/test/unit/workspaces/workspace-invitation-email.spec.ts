@@ -1,13 +1,16 @@
+import { OUTBOX_PORT } from '../../../src/shared/application/ports/outbox.port';
+import { TRANSACTION_PORT } from '../../../src/shared/application/ports/transaction.port';
+import { stubProviders } from '../../helpers/make-service';
 import { Test, TestingModule } from '@nestjs/testing';
-import { AddMemberHandler } from '../../../src/modules/workspaces/application/commands/add-member.handler';
-import { CreateWorkspaceHandler } from '../../../src/modules/workspaces/application/commands/create-workspace.handler';
-import { WORKSPACE_REPOSITORY_PORT } from '../../../src/modules/workspaces/domain/ports/workspace.repository.port';
-import { USER_REPOSITORY_PORT } from '../../../src/modules/users/domain/ports/user.repository.port';
+import { WorkspacesService } from '../../../src/modules/workspaces/workspaces.service';
+import {
+  WORKSPACE_REPOSITORY_PORT,
+  MAX_WORKSPACES_PER_USER,
+  Workspace,
+} from '../../../src/modules/workspaces/workspaces.types';
+import { USER_REPOSITORY_PORT } from '../../../src/modules/users/users.types';
 import { EMAIL_SENDER_PORT } from '../../../src/shared/application/ports/email.port';
-import { MAX_WORKSPACES_PER_USER } from '../../../src/modules/workspaces/domain/value-objects/workspace-quota.vo';
-import { Workspace } from '../../../src/modules/workspaces/domain/entities/workspace.entity';
-import { ConflictError } from '../../../src/shared/domain/errors';
-import { RateLimitExceededError } from '../../../src/shared/domain/errors';
+import { ConflictError, RateLimitExceededError } from '../../../src/shared/domain/errors';
 import { httpStatusForErrorCode } from '../../../src/shared/interfaces/errors/error-http-mapping';
 
 /**
@@ -40,7 +43,7 @@ const buildWorkspace = (): Workspace =>
   });
 
 describe('WS-07 — lời mời workspace qua email', () => {
-  let handler: AddMemberHandler;
+  let handler: WorkspacesService;
   let email: { isConfigured: jest.Mock; send: jest.Mock };
   let users: { findByEmail: jest.Mock; findById: jest.Mock };
   let workspaces: { addMember: jest.Mock };
@@ -57,24 +60,22 @@ describe('WS-07 — lời mời workspace qua email', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        AddMemberHandler,
+        ...stubProviders(OUTBOX_PORT, TRANSACTION_PORT),
+        WorkspacesService,
         { provide: USER_REPOSITORY_PORT, useValue: users },
         { provide: WORKSPACE_REPOSITORY_PORT, useValue: workspaces },
-        {
-          provide: (await import('../../../src/modules/workspaces/application/queries/get-workspace-by-id.handler')).GetWorkspaceByIdHandler,
-          useValue: { execute: jest.fn().mockImplementation(() => Promise.resolve(buildWorkspace())) },
-        },
         { provide: EMAIL_SENDER_PORT, useValue: email },
       ],
     }).compile();
 
-    handler = module.get<AddMemberHandler>(AddMemberHandler);
+    handler = module.get<WorkspacesService>(WorkspacesService);
+    jest.spyOn(handler, 'getWorkspaceById').mockImplementation(() => Promise.resolve(buildWorkspace()));
   });
 
   it('email đã có tài khoản → thêm thành viên trực tiếp, KHÔNG gửi email', async () => {
     users.findByEmail.mockResolvedValue({ id: 'user-9', email: 'a@b.com' });
 
-    const result = await handler.execute('ws-1', { email: 'a@b.com', role: 'member' }, 'owner-1');
+    const result = await handler.addMember('ws-1', { email: 'a@b.com', role: 'member' }, 'owner-1');
 
     expect(result.invited).toBe(false);
     expect(workspaces.addMember).toHaveBeenCalledTimes(1);
@@ -84,7 +85,7 @@ describe('WS-07 — lời mời workspace qua email', () => {
   it('email CHƯA có tài khoản → gửi lời mời, KHÔNG ném lỗi', async () => {
     users.findByEmail.mockResolvedValue(null);
 
-    const result = await handler.execute('ws-1', { email: 'new@b.com', role: 'member' }, 'owner-1');
+    const result = await handler.addMember('ws-1', { email: 'new@b.com', role: 'member' }, 'owner-1');
 
     expect(result.invited).toBe(true);
     expect(email.send).toHaveBeenCalledTimes(1);
@@ -99,7 +100,7 @@ describe('WS-07 — lời mời workspace qua email', () => {
   it('gửi email lỗi → KHÔNG làm fail thao tác chính', async () => {
     email.send.mockRejectedValue(new Error('SMTP down'));
 
-    const result = await handler.execute('ws-1', { email: 'new@b.com', role: 'member' }, 'owner-1');
+    const result = await handler.addMember('ws-1', { email: 'new@b.com', role: 'member' }, 'owner-1');
 
     expect(result.invited).toBe(true);
   });
@@ -107,7 +108,7 @@ describe('WS-07 — lời mời workspace qua email', () => {
   it('chưa cấu hình SMTP → bỏ qua email, KHÔNG ném lỗi', async () => {
     email.isConfigured.mockReturnValue(false);
 
-    const result = await handler.execute('ws-1', { email: 'new@b.com', role: 'member' }, 'owner-1');
+    const result = await handler.addMember('ws-1', { email: 'new@b.com', role: 'member' }, 'owner-1');
 
     expect(result.invited).toBe(true);
     expect(email.send).not.toHaveBeenCalled();
@@ -117,13 +118,13 @@ describe('WS-07 — lời mời workspace qua email', () => {
     users.findByEmail.mockResolvedValue({ id: 'owner-1', email: 'owner@x.com' });
 
     await expect(
-      handler.execute('ws-1', { email: 'owner@x.com', role: 'member' }, 'owner-1'),
+      handler.addMember('ws-1', { email: 'owner@x.com', role: 'member' }, 'owner-1'),
     ).rejects.toBeInstanceOf(ConflictError);
   });
 });
 
 describe('WS-01 — tạo workspace kèm email chưa có tài khoản', () => {
-  let handler: CreateWorkspaceHandler;
+  let handler: WorkspacesService;
   let email: { isConfigured: jest.Mock; send: jest.Mock };
   let users: { findById: jest.Mock; findByEmail: jest.Mock };
   let workspaces: { create: jest.Mock; addMember: jest.Mock; findById: jest.Mock; countOwnedByUser: jest.Mock };
@@ -143,18 +144,19 @@ describe('WS-01 — tạo workspace kèm email chưa có tài khoản', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        CreateWorkspaceHandler,
+        ...stubProviders(OUTBOX_PORT, TRANSACTION_PORT),
+        WorkspacesService,
         { provide: USER_REPOSITORY_PORT, useValue: users },
         { provide: WORKSPACE_REPOSITORY_PORT, useValue: workspaces },
         { provide: EMAIL_SENDER_PORT, useValue: email },
       ],
     }).compile();
 
-    handler = module.get<CreateWorkspaceHandler>(CreateWorkspaceHandler);
+    handler = module.get<WorkspacesService>(WorkspacesService);
   });
 
   it('email chưa có tài khoản → gửi lời mời thay vì báo lỗi 400', async () => {
-    const result = await handler.execute('owner-1', {
+    const result = await handler.createWorkspace('owner-1', {
       name: 'Data Team',
       member_emails: ['new@b.com'],
     });
@@ -170,7 +172,7 @@ describe('WS-01 — tạo workspace kèm email chưa có tài khoản', () => {
   it('email đã có tài khoản → thêm thành viên, KHÔNG gửi email', async () => {
     users.findByEmail.mockResolvedValue({ id: 'user-9', email: 'has@b.com' });
 
-    await handler.execute('owner-1', { name: 'Data Team', member_emails: ['has@b.com'] });
+    await handler.createWorkspace('owner-1', { name: 'Data Team', member_emails: ['has@b.com'] });
 
     expect(workspaces.addMember).toHaveBeenCalledTimes(1);
     expect(email.send).not.toHaveBeenCalled();
@@ -178,7 +180,7 @@ describe('WS-01 — tạo workspace kèm email chưa có tài khoản', () => {
 });
 
 describe('Quota — giới hạn số workspace tối đa mỗi user (phương án B)', () => {
-  let handler: CreateWorkspaceHandler;
+  let handler: WorkspacesService;
   let users: { findById: jest.Mock; findByEmail: jest.Mock };
   let workspaces: { create: jest.Mock; addMember: jest.Mock; findById: jest.Mock; countOwnedByUser: jest.Mock };
 
@@ -196,23 +198,24 @@ describe('Quota — giới hạn số workspace tối đa mỗi user (phương �
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        CreateWorkspaceHandler,
+        ...stubProviders(OUTBOX_PORT, TRANSACTION_PORT),
+        WorkspacesService,
         { provide: USER_REPOSITORY_PORT, useValue: users },
         { provide: WORKSPACE_REPOSITORY_PORT, useValue: workspaces },
         { provide: EMAIL_SENDER_PORT, useValue: { isConfigured: jest.fn().mockReturnValue(false), send: jest.fn() } },
       ],
     }).compile();
 
-    handler = module.get<CreateWorkspaceHandler>(CreateWorkspaceHandler);
+    handler = module.get<WorkspacesService>(WorkspacesService);
   });
 
   it(`đã đủ ${MAX_WORKSPACES_PER_USER} workspace → 429 LIMIT_EXCEEDED`, async () => {
     workspaces.countOwnedByUser.mockResolvedValue(MAX_WORKSPACES_PER_USER);
 
-    await expect(handler.execute('owner-1', { name: 'Data Team' })).rejects.toMatchObject({
+    await expect(handler.createWorkspace('owner-1', { name: 'Data Team' })).rejects.toMatchObject({
       code: 'LIMIT_EXCEEDED',
     });
-    await expect(handler.execute('owner-1', { name: 'Data Team' })).rejects.toBeInstanceOf(
+    await expect(handler.createWorkspace('owner-1', { name: 'Data Team' })).rejects.toBeInstanceOf(
       RateLimitExceededError,
     );
     // HTTP status do lớp Error Mapping quyết định (không nằm trên lỗi nghiệp vụ).
@@ -223,7 +226,7 @@ describe('Quota — giới hạn số workspace tối đa mỗi user (phương �
   it('dưới giới hạn → tạo được workspace', async () => {
     workspaces.countOwnedByUser.mockResolvedValue(MAX_WORKSPACES_PER_USER - 1);
 
-    const result = await handler.execute('owner-1', { name: 'Data Team' });
+    const result = await handler.createWorkspace('owner-1', { name: 'Data Team' });
 
     expect(result.id).toBe('ws-1');
     expect(workspaces.create).toHaveBeenCalledTimes(1);
@@ -233,7 +236,7 @@ describe('Quota — giới hạn số workspace tối đa mỗi user (phương �
     users.findById.mockResolvedValue({ id: 'admin-1', email: 'admin@x.com', role: 'admin' });
     workspaces.countOwnedByUser.mockResolvedValue(999);
 
-    const result = await handler.execute('admin-1', { name: 'Data Team' });
+    const result = await handler.createWorkspace('admin-1', { name: 'Data Team' });
 
     expect(result.id).toBe('ws-1');
     expect(workspaces.countOwnedByUser).not.toHaveBeenCalled();

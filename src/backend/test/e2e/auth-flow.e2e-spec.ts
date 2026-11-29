@@ -3,21 +3,13 @@ import { ExecutionContext, INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import cookieParser from 'cookie-parser';
 import { AllExceptionsFilter } from '../../src/shared/interfaces/filters/all-exceptions.filter';
-import { TransformInterceptor } from '../../src/shared/interfaces/interceptors/transform.interceptor';
+import {
+  TransformInterceptor,
+} from '../../src/shared/interfaces/interceptors/transform.interceptor';
 import { RequestIdMiddleware } from '../../src/shared/interfaces/middleware/request-id.middleware';
-import { AuthController } from '../../src/modules/auth/presentation/controllers/auth.controller';
+import { AuthController } from '../../src/modules/auth/auth.controller';
 import { JwtAuthGuard } from '../../src/shared/interfaces/guards/jwt-auth.guard';
-import { LoginHandler } from '../../src/modules/auth/application/commands/login.handler';
-import { RegisterHandler } from '../../src/modules/auth/application/commands/register.handler';
-import { RefreshAccessTokenHandler } from '../../src/modules/auth/application/commands/refresh-access-token.handler';
-import { ForgotPasswordHandler } from '../../src/modules/auth/application/commands/forgot-password.handler';
-import { ResetPasswordHandler } from '../../src/modules/auth/application/commands/reset-password.handler';
-import { ChangePasswordHandler } from '../../src/modules/auth/application/commands/change-password.handler';
-import { LogoutHandler } from '../../src/modules/auth/application/commands/logout.handler';
-import { RevokeSessionHandler } from '../../src/modules/auth/application/commands/revoke-session.handler';
-import { GetSessionByIdHandler } from '../../src/modules/auth/application/queries/get-session-by-id.handler';
-import { GetSessionsHandler } from '../../src/modules/auth/application/queries/get-sessions.handler';
-import { LoginWithGoogleHandler } from '../../src/modules/auth/application/commands/login-with-google.handler';
+import { AuthService } from '../../src/modules/auth/auth.service';
 
 /**
  * E2E — AUTH full flow (13 endpoint auth).
@@ -43,17 +35,23 @@ describe('E2E — Auth full flow (register/login/session)', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AuthController],
       providers: [
-        { provide: LoginHandler, useValue: login },
-        { provide: RegisterHandler, useValue: register },
-        { provide: RefreshAccessTokenHandler, useValue: refresh },
-        { provide: ForgotPasswordHandler, useValue: forgot },
-        { provide: ResetPasswordHandler, useValue: reset },
-        { provide: ChangePasswordHandler, useValue: change },
-        { provide: LogoutHandler, useValue: logout },
-        { provide: RevokeSessionHandler, useValue: revoke },
-        { provide: GetSessionByIdHandler, useValue: getById },
-        { provide: GetSessionsHandler, useValue: getList },
-        { provide: LoginWithGoogleHandler, useValue: { buildAuthorizationUrl: jest.fn(), execute: jest.fn() } },
+        {
+          provide: AuthService,
+          useValue: {
+            login: login.execute,
+            register: register.execute,
+            refreshAccessToken: refresh.execute,
+            forgotPassword: forgot.execute,
+            resetPassword: reset.execute,
+            changePassword: change.execute,
+            logout: logout.execute,
+            revokeSession: revoke.execute,
+            getSessionById: getById.execute,
+            getSessions: getList.execute,
+            buildAuthorizationUrl: jest.fn(),
+            loginWithGoogle: jest.fn(),
+          },
+        },
       ],
     })
       .overrideGuard(JwtAuthGuard)

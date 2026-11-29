@@ -11,7 +11,7 @@ import { METRICS, thresholdFailures, CANDIDATES } from './models';
 import { buildBenchmarkPrompt } from './prompt';
 import { resolveJudgeModel } from './judge';
 import { isInfraError } from './infra-error';
-import { groundAiAssessment } from '../../src/modules/analysis/domain/ai-grounding.util';
+import { groundAiAssessment } from '../../src/modules/analysis/ai-grounding.util';
 
 // Phần 13 v17 VAT-08: /proc/meminfo chỉ có trên Linux (môi trường production) → bỏ qua nơi khác.
 const itLinux = process.platform === 'linux' ? it : it.skip;

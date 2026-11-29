@@ -11,24 +11,18 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
-import {
-  ProjectSchema,
-  type IProject,
-} from '../../src/modules/projects/infrastructure/persistence/project.schema';
-import {
-  DatasetSchema,
-  type IDataset,
-} from '../../src/modules/datasets/infrastructure/persistence/dataset.schema';
+import { ProjectSchema, type IProject } from '../../src/modules/projects/project.schema';
+import { DatasetSchema, type IDataset } from '../../src/modules/datasets/dataset.schema';
 import {
   DatasetRecordSchema,
   type IDatasetRecord,
-} from '../../src/modules/datasets/infrastructure/persistence/dataset-record.schema';
+} from '../../src/modules/datasets/dataset-record.schema';
 import {
   FindingFeedbackSchema,
   type IFindingFeedback,
 } from '../../src/modules/feedback/finding-feedback.schema';
-import { ProjectsRepository } from '../../src/modules/projects/infrastructure/persistence/projects.repository';
-import { DatasetsRepository } from '../../src/modules/datasets/infrastructure/persistence/datasets.repository';
+import { ProjectsRepository } from '../../src/modules/projects/projects.repository';
+import { DatasetsRepository } from '../../src/modules/datasets/datasets.repository';
 import { FeedbackRepository } from '../../src/modules/feedback/feedback.repository';
 import { parseListCursor } from '../../src/shared/domain/pagination/keyset-cursor';
 import { detectInfra, openTestConnection } from '../helpers/test-infra';

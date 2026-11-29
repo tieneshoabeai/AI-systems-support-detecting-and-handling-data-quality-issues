@@ -10,7 +10,7 @@ import {
   countDelimiters,
   findForbiddenDelimiter,
   stripBom,
-} from '../../../src/modules/datasets/domain/services/csv-delimiter.util';
+} from '../../../src/modules/datasets/csv-delimiter.util';
 
 describe('OPEN-05 — CSV chỉ phẩy cách', () => {
   describe('countDelimiters', () => {

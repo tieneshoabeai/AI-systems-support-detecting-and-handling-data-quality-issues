@@ -16,31 +16,7 @@ describe('Modular Monolith — MM5: module là vertical slice phẳng', () => {
     .filter((d) => d.isDirectory())
     .map((d) => d.name);
 
-  // P1–P4 chuyển tiếp: cho phép 4 tầng cũ (domain/application/infrastructure/presentation)
-  // + assets. Chỉ báo vi phạm khi có thư mục lạ ngoài 5 tên này.
-  // Siêt FINAL (0 thư mục con) được bật ở P5 — xem test 'FINAL' bị skip bên dưới.
-  it('mỗi module không còn thư mục con (trừ assets/)', () => {
-    const allowed = new Set([
-      'domain',
-      'application',
-      'infrastructure',
-      'presentation',
-      'assets',
-    ]);
-    const violations: string[] = [];
-    for (const mod of moduleDirs) {
-      const modDir = path.join(SRC, 'modules', mod);
-      for (const entry of fs.readdirSync(modDir, { withFileTypes: true })) {
-        if (!entry.isDirectory()) continue;
-        if (allowed.has(entry.name)) continue;
-        violations.push(`modules/${mod}/${entry.name}/`);
-      }
-    }
-    expect(violations).toEqual([]);
-  });
-
-  // FINAL P5: mỗi module phẳng hoàn toàn (trừ assets/). Bật bằng cách bỏ .skip ở P5.
-  it.skip('FINAL P5 — mỗi module phẳng hoàn toàn (trừ assets/)', () => {
+  it('mỗi module phẳng hoàn toàn (trừ assets/)', () => {
     const violations: string[] = [];
     for (const mod of moduleDirs) {
       const modDir = path.join(SRC, 'modules', mod);

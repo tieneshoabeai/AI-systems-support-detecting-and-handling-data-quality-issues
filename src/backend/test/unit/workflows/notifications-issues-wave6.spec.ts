@@ -1,14 +1,19 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { Types } from 'mongoose';
-import { NOTIFICATION_REPOSITORY_PORT } from '../../../src/modules/notifications/notifications.types';
-import { ISSUE_REPORT_REPOSITORY_PORT } from '../../../src/modules/issues/domain/ports/issue-report.repository.port';
-import { IssueReport as IssueReportEntity } from '../../../src/modules/issues/domain/entities/issue-report.entity';
-import { USER_REPOSITORY_PORT } from '../../../src/modules/users/domain/ports/user.repository.port';
+import {
+  NOTIFICATION_REPOSITORY_PORT,
+} from '../../../src/modules/notifications/notifications.types';
+import {
+  ISSUE_REPORT_REPOSITORY_PORT,
+  IssueReport as IssueReportEntity,
+} from '../../../src/modules/issues/issues.types';
+import { USER_REPOSITORY_PORT } from '../../../src/modules/users/users.types';
 import { REALTIME_PORT } from '../../../src/shared/application/ports/realtime.port';
-import { MandatoryNotificationTypes } from '../../../src/modules/notifications/notifications.schema';
+import {
+  MandatoryNotificationTypes,
+} from '../../../src/modules/notifications/notifications.schema';
 import { createHandlerProxy, type ProxyOf } from '../../helpers/handler-proxy';
-import { issuesHandlers } from '../../helpers/module-handlers';
-import { notificationsHandlers } from '../../helpers/module-handlers';
+import { issuesHandlers, notificationsHandlers } from '../../helpers/module-handlers';
 import { ConflictError, NotFoundError, ValidationError } from '../../../src/shared/domain/errors';
 
 

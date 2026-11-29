@@ -2,7 +2,7 @@
 
 - Ngày lập: 2026-11-16.
 - Loại: Checklist unit test và ca hồi quy.
-- Nguồn (tương đối với `src/backend/src/`): modules/feedback/application; modules/feedback/domain; modules/feedback/infrastructure/http/dtos.
+- Nguồn (tương đối với `src/backend/src/`): modules/feedback (phẳng: feedback.service.ts, feedback.types.ts, feedback.controller.ts).
 - Cô lập dependency: feedback/analysis/project/user/RAG ports, realtime, clock.
 - Mỗi dòng là một nhóm ca; dấu `/` hoặc danh sách giá trị phải triển khai thành các ca riêng, không chỉ chọn một đại diện.
 - Cập nhật 2026-11-24 (Phần 13 v16 mục 3.29): 13/14 nhóm đã phủ (`[x]`); còn mở FB-010 (metrics khi total = 0 chưa có ca riêng).

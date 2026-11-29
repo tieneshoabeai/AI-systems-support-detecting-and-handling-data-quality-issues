@@ -19,12 +19,9 @@ import { Connection, Model, Types } from 'mongoose';
 import {
   DatasetRecordSchema,
   type IDatasetRecord,
-} from '../../src/modules/datasets/infrastructure/persistence/dataset-record.schema';
-import { RecordQueryRepository } from '../../src/modules/datasets/infrastructure/persistence/record-query.repository';
-import type {
-  DatasetColumnRef,
-  RecordQueryInput,
-} from '../../src/modules/datasets/domain/ports/record-query.port';
+} from '../../src/modules/datasets/dataset-record.schema';
+import { RecordQueryRepository } from '../../src/modules/datasets/record-query.repository';
+import type { DatasetColumnRef, RecordQueryInput } from '../../src/modules/datasets/datasets.types';
 import { DataViewService } from '../../src/modules/data-view/data-view.service';
 import type { DatasetRepositoryPort } from '../../src/modules/datasets';
 import { detectInfra, openTestConnection } from '../helpers/test-infra';

@@ -7,12 +7,12 @@
  * Vì vậy cờ `isPii` phải suy ra tự động ngay lúc nạp, dựa trên **heuristic tên
  * cột** (không học từ mẫu giá trị).
  */
-import { SchemaInferenceService } from '../../../src/modules/datasets/application/services/schema-inference.service';
+import { SchemaInferenceService } from '../../../src/modules/datasets/schema-inference.service';
 import {
   isPiiColumnName,
   normalizeColumnName,
   inferPiiFlags,
-} from '../../../src/modules/datasets/domain/services/pii-heuristic.util';
+} from '../../../src/modules/datasets/pii-heuristic.util';
 
 describe('OPEN-04 — PII tự động theo heuristic tên cột', () => {
   const service = new SchemaInferenceService();

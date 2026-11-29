@@ -8,13 +8,13 @@
  *   `ADMIN_EMAIL` + `ADMIN_PASSWORD`.
  */
 import { ConfigService } from '@nestjs/config';
-import { AdminBootstrapService } from '../../../src/modules/auth/application/admin-bootstrap.service';
-import { RegisterSchema } from '../../../src/modules/auth/presentation/dtos/register.dto';
+import { AdminBootstrapService } from '../../../src/modules/auth/admin-bootstrap.service';
+import { RegisterSchema } from '../../../src/modules/auth/auth.controller';
 import type {
   AuthUserCreateInput,
   AuthUserLookup,
   AuthUserLookupPort,
-} from '../../../src/modules/auth/domain/ports/auth-session.port';
+} from '../../../src/modules/auth/auth.types';
 
 // ── Fake port ──────────────────────────────────────────────────────────────
 

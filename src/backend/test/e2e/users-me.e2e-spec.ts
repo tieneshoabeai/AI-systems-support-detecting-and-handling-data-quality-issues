@@ -2,14 +2,14 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ExecutionContext, INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AllExceptionsFilter } from '../../src/shared/interfaces/filters/all-exceptions.filter';
-import { TransformInterceptor } from '../../src/shared/interfaces/interceptors/transform.interceptor';
+import {
+  TransformInterceptor,
+} from '../../src/shared/interfaces/interceptors/transform.interceptor';
 import { RequestIdMiddleware } from '../../src/shared/interfaces/middleware/request-id.middleware';
 import { JwtAuthGuard } from '../../src/shared/interfaces/guards/jwt-auth.guard';
-import { UsersController } from '../../src/modules/users/presentation/controllers/users.controller';
-import { FindByIdHandler } from '../../src/modules/users/application/queries/find-by-id.handler';
-import { UpdateProfileHandler } from '../../src/modules/users/application/commands/update-profile.handler';
-import { SoftDeleteUserHandler } from '../../src/modules/users/application/commands/soft-delete-user.handler';
-import { User } from '../../src/modules/users/domain/entities/user.entity';
+import { UsersController } from '../../src/modules/users/users.controller';
+import { UsersService } from '../../src/modules/users/users.service';
+import { User } from '../../src/modules/users/users.types';
 
 const UID = '507f1f77bcf86cd799439011';
 const MOCK_USER = { userId: UID, email: 'analyst@example.com', role: 'analyst', sessionId: 'sess-1' };
@@ -32,9 +32,14 @@ describe('E2E — Users/me', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [UsersController],
       providers: [
-        { provide: FindByIdHandler, useValue: findById },
-        { provide: UpdateProfileHandler, useValue: updateProfile },
-        { provide: SoftDeleteUserHandler, useValue: softDelete },
+        {
+          provide: UsersService,
+          useValue: {
+            findById: findById.execute,
+            updateProfile: updateProfile.execute,
+            softDeleteUser: softDelete.execute,
+          },
+        },
       ],
     })
       .overrideGuard(JwtAuthGuard)

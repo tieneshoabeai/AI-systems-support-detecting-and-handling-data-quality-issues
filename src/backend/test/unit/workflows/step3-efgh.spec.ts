@@ -1,12 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { Types } from 'mongoose';
-import { WORKSPACE_REPOSITORY_PORT } from '../../../src/modules/workspaces/domain/ports/workspace.repository.port';
-import { USER_REPOSITORY_PORT } from '../../../src/modules/users/domain/ports/user.repository.port';
-import { UserAccessRevocationService } from '../../../src/modules/users/application/services/user-access-revocation.service';
+import { WORKSPACE_REPOSITORY_PORT } from '../../../src/modules/workspaces/workspaces.types';
+import { USER_REPOSITORY_PORT, User } from '../../../src/modules/users/users.types';
+import {
+  UserAccessRevocationService,
+} from '../../../src/modules/users/user-access-revocation.service';
 import { TRANSACTION_PORT } from '../../../src/shared/application/ports/transaction.port';
 import { fakeTransaction } from '../../helpers/transaction';
-import { User } from '../../../src/modules/users/domain/entities/user.entity';
-import { PROJECT_REPOSITORY_PORT } from '../../../src/modules/projects/domain/ports/project.repository.port';
+import { PROJECT_REPOSITORY_PORT } from '../../../src/modules/projects/projects.types';
 import { OUTBOX_PORT } from '../../../src/shared/application/ports/outbox.port';
 import { CursorCodec } from '../../../src/shared/domain/pagination/cursor-codec';
 import {
@@ -14,14 +15,16 @@ import {
   genericSortValue,
   isAfterGenericCursor,
 } from '../../../src/shared/domain/pagination/keyset-generic-memory.util';
-import { CreateWorkspaceSchema } from '../../../src/modules/workspaces/presentation/dtos/create-workspace.dto';
-import { CreateProjectSchema } from '../../../src/modules/projects/presentation/dtos/create-project.dto';
-import { UpdateUserSchema } from '../../../src/modules/users/presentation/dtos/update-user.dto';
+import { CreateWorkspaceSchema } from '../../../src/modules/workspaces/workspaces.controller';
+import { CreateProjectSchema } from '../../../src/modules/projects/projects.controller';
+import { UpdateUserSchema } from '../../../src/modules/users/users.controller';
 import { createHandlerProxy, type ProxyOf } from '../../helpers/handler-proxy';
-import { overviewHandlers } from '../../helpers/module-handlers';
-import { projectsHandlers } from '../../helpers/module-handlers';
-import { usersHandlers } from '../../helpers/module-handlers';
-import { workspacesHandlers } from '../../helpers/module-handlers';
+import {
+  overviewHandlers,
+  projectsHandlers,
+  usersHandlers,
+  workspacesHandlers,
+} from '../../helpers/module-handlers';
 import { ConflictError, NotFoundError, ValidationError } from '../../../src/shared/domain/errors';
 
 

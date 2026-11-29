@@ -2,7 +2,7 @@
 
 - Ngày lập: 2026-11-16.
 - Loại: Checklist unit test và ca hồi quy.
-- Nguồn (tương đối với `src/backend/src/`): modules/datasets/application; modules/datasets/domain; modules/datasets/infrastructure/http/dtos.
+- Nguồn (tương đối với `src/backend/src/`): modules/datasets (phẳng: datasets.service.ts, datasets.types.ts, datasets.controller.ts).
 - Cô lập dependency: dataset/project/workspace/storage/outbox ports; stream trong bộ nhớ, không R2/MongoDB thật.
 - Mỗi dòng là một nhóm ca; dấu `/` hoặc danh sách giá trị phải triển khai thành các ca riêng, không chỉ chọn một đại diện. Tất cả chưa thực thi.
 - P0: quyền/dữ liệu/trạng thái cốt lõi; P1: logic và biên quan trọng. `RISK`/`GAP`/`OPEN` không phải khẳng định đã có lỗi được tái hiện.

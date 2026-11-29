@@ -17,7 +17,7 @@ import { MODULES_DIR, ROOT_DIR, getTsFiles } from '../../helpers/resolve-import'
  * bằng test chức năng, nên ta chặn bằng test kiến trúc.
  *
  * ── Quy tắc ────────────────────────────────────────────────────────────────
- * Trong mọi file `infrastructure/persistence/**` và `shared/infrastructure/**`:
+ * Trong mọi file persistence của module và `shared/infrastructure/**`:
  *   1. Mọi lệnh ghi (`updateOne`, `updateMany`, `findOneAndUpdate`,
  *      `findOneAndDelete`, `insertMany`, `bulkWrite`, `deleteMany`, `deleteOne`,
  *      `replaceOne`, `save()`) phải truyền `session`.
@@ -54,18 +54,14 @@ const EXEMPT_MARKER = '@transaction-excluded';
 
 /**
  * Tập các file persistence cần kiểm tra:
- *   - `src/modules/&lt;module&gt;/infrastructure/persistence/` (mọi module)
+ *   - `src/modules/&lt;module&gt;/*.{repository,mapper,schema}.ts` (mọi module)
  *   - `src/shared/infrastructure/**`
  */
 function collectPersistenceFiles(): string[] {
   const out: string[] = [];
 
-  const modulesPersistence = path.join(MODULES_DIR);
-  for (const moduleDir of fs.existsSync(modulesPersistence) ? fs.readdirSync(modulesPersistence) : []) {
-    const dir = path.join(modulesPersistence, moduleDir, 'infrastructure', 'persistence');
-    if (!fs.existsSync(dir)) continue;
-    out.push(...getTsFiles(dir));
-  }
+  // Module phẳng: file persistence nhận biết qua hậu tố tên file.
+  out.push(...getTsFiles(MODULES_DIR).filter((f) => /\.(repository|mapper|schema)\.ts$/.test(f)));
 
   const sharedInfra = path.join(ROOT_DIR, 'src', 'shared', 'infrastructure');
   if (fs.existsSync(sharedInfra)) out.push(...getTsFiles(sharedInfra));
@@ -140,6 +136,8 @@ describe('OPEN-09 — mọi thao tác ghi MongoDB phải mang session', () => {
 
   it('đã quét được các file persistence', () => {
     expect(files.length).toBeGreaterThan(0);
+    // Chốt chặn: quét rỗng phần module thì các kiểm tra bên dưới luôn xanh giả.
+    expect(files.some((f) => f.endsWith('workspaces.repository.ts'))).toBe(true);
   });
 
   it('mọi lệnh ghi đều truyền `session`', () => {

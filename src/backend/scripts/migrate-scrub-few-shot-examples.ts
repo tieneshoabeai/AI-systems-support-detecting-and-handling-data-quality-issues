@@ -18,7 +18,7 @@
  */
 import './lib/load-env';
 import mongoose from 'mongoose';
-import { FewShotExampleSchema } from '../src/modules/analysis/infrastructure/persistence/few-shot-example.schema';
+import { FewShotExampleSchema } from '../src/modules/analysis/few-shot-example.schema';
 import { FindingFeedbackSchema } from '../src/modules/feedback/finding-feedback.schema';
 import { embeddingDimFromEnv, runFewShotScrub, type FewShotScrubMode } from './lib/few-shot-scrub';
 

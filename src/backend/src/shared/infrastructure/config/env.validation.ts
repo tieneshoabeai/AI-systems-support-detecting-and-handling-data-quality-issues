@@ -138,7 +138,7 @@ export const EnvironmentSchema = z.object({
    *
    * GĐ11 — mặc định hạ 100.000 → 50.000 (đo được peak RSS 568 MB trên dataset
    * 100.000 dòng thật). Vẫn cấu hình được qua biến môi trường này.
-   * @see modules/analysis/application/commands/run-analysis.handler.ts
+   * @see modules/analysis/analysis.service.ts
    */
   ANALYSIS_MAX_ROWS: z.coerce.number().int().min(1).max(5_000_000).default(50_000),
   /**

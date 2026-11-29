@@ -17,32 +17,26 @@ import { Connection, Model, Types } from 'mongoose';
 import {
   AnalysisRunSchema,
   type IAnalysisRun,
-} from '../../src/modules/analysis/infrastructure/persistence/analysis-run.schema';
+} from '../../src/modules/analysis/analysis-run.schema';
 import {
   AnalysisResultSchema,
   type IAnalysisResult,
-} from '../../src/modules/analysis/infrastructure/persistence/analysis-result.schema';
-import {
-  AiJobSchema,
-  type IAiJob,
-} from '../../src/modules/analysis/infrastructure/persistence/ai-job.schema';
+} from '../../src/modules/analysis/analysis-result.schema';
+import { AiJobSchema, type IAiJob } from '../../src/modules/analysis/ai-job.schema';
 import {
   CellEvidenceSchema,
   type ICellEvidence,
-} from '../../src/modules/analysis/infrastructure/persistence/cell-evidence.schema';
+} from '../../src/modules/analysis/cell-evidence.schema';
 import {
   ProjectSaveSchema,
   type IProjectSave,
-} from '../../src/modules/analysis/infrastructure/persistence/project-save.schema';
-import {
-  ReportJobSchema,
-  type IReportJob,
-} from '../../src/modules/analysis/infrastructure/persistence/report-job.schema';
+} from '../../src/modules/analysis/project-save.schema';
+import { ReportJobSchema, type IReportJob } from '../../src/modules/analysis/report-job.schema';
 import {
   FewShotExampleSchema,
   type IFewShotExample,
-} from '../../src/modules/analysis/infrastructure/persistence/few-shot-example.schema';
-import { AnalysisRepository } from '../../src/modules/analysis/infrastructure/persistence/analysis.repository';
+} from '../../src/modules/analysis/few-shot-example.schema';
+import { AnalysisRepository } from '../../src/modules/analysis/analysis.repository';
 import { detectInfra, openTestConnection } from '../helpers/test-infra';
 
 describe('B2.5 — AnalysisRepository trên MongoDB thật', () => {

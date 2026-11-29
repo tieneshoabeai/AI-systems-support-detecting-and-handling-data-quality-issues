@@ -2,26 +2,24 @@ import { parseDurationMs } from '../../../src/shared/domain/utils/duration.util'
 import {
   REFRESH_TOKEN_TTL_MS,
   REMEMBER_ME_REFRESH_TOKEN_TTL_MS,
-} from '../../../src/modules/auth/domain/value-objects/auth-policy.vo';
+} from '../../../src/modules/auth/auth.types';
 import {
   REMEMBER_ME_SESSION_TTL_MS,
   SESSION_TTL_MS,
   sessionExpiry,
-} from '../../../src/modules/users/domain/value-objects/session-policy.vo';
+} from '../../../src/modules/users/users.types';
 import {
   ALLOWED_ISSUE_TRANSITIONS,
   ISSUE_STATUSES,
   isAllowedIssueTransition,
   isUserEditableIssueStatus,
-} from '../../../src/modules/issues/domain/value-objects/issue-status.vo';
-import {
-  LoginSchema,
-} from '../../../src/modules/auth/presentation/dtos/login.dto';
+} from '../../../src/modules/issues/issues.types';
+import { LoginSchema } from '../../../src/modules/auth/auth.controller';
 import {
   ListIssuesQuerySchema,
   UpdateIssueStatusSchema,
   UpdateMyIssueSchema,
-} from '../../../src/modules/issues/presentation/dtos/create-issue.dto';
+} from '../../../src/modules/issues/issues.controller';
 
 describe('Buoc 1 / Nhom C — parseDurationMs', () => {
   it('parse du don vi ms/s/m/h/d/w', () => {

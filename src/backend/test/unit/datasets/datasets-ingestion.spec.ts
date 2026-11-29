@@ -1,13 +1,13 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { Types } from 'mongoose';
 import { Readable } from 'stream';
-import { DATASET_REPOSITORY_PORT } from '../../../src/modules/datasets/domain/ports/dataset.repository.port';
+import { DATASET_REPOSITORY_PORT } from '../../../src/modules/datasets/datasets.types';
 import { STORAGE_PORT } from '../../../src/shared/application/ports/storage.port';
 import { OUTBOX_PORT } from '../../../src/shared/application/ports/outbox.port';
 import { TRANSACTION_PORT } from '../../../src/shared/application/ports/transaction.port';
 import { fakeTransaction } from '../../helpers/transaction';
-import { SchemaInferenceService } from '../../../src/modules/datasets/application/services/schema-inference.service';
-import { DatasetFindingService } from '../../../src/modules/datasets/application/services/dataset-finding.service';
+import { SchemaInferenceService } from '../../../src/modules/datasets/schema-inference.service';
+import { DatasetFindingService } from '../../../src/modules/datasets/dataset-finding.service';
 import { ConfigService } from '@nestjs/config';
 import { PROJECT_ACCESS_PORT } from '../../../src/modules/projects';
 import { WORKSPACE_ACCESS_PORT } from '../../../src/modules/workspaces';

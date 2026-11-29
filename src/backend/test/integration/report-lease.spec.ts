@@ -8,8 +8,8 @@
 import { Test } from '@nestjs/testing';
 import { getConnectionToken } from '@nestjs/mongoose';
 import { Connection, Model, Types } from 'mongoose';
-import { ReportJobSchema, type IReportJob } from '../../src/modules/analysis/infrastructure/persistence/report-job.schema';
-import { AnalysisRepository } from '../../src/modules/analysis/infrastructure/persistence/analysis.repository';
+import { ReportJobSchema, type IReportJob } from '../../src/modules/analysis/report-job.schema';
+import { AnalysisRepository } from '../../src/modules/analysis/analysis.repository';
 import { detectInfra, openTestConnection } from '../helpers/test-infra';
 
 describe('AK-07 (K5) — claimPendingReport có lease trên MongoDB thật', () => {

@@ -7,11 +7,8 @@ import {
   Dataset,
   detectColumnIssues,
   type DatasetColumn,
-} from '../../../src/modules/datasets/domain/entities/dataset.entity';
-import {
-  ConflictError,
-  ValidationError,
-} from '../../../src/shared/domain/errors';
+} from '../../../src/modules/datasets/datasets.types';
+import { ConflictError, ValidationError } from '../../../src/shared/domain/errors';
 
 const PROJECT = 'prj-1';
 const WS = 'ws-1';

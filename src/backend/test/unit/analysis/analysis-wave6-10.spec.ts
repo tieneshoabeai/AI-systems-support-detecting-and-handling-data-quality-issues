@@ -21,6 +21,8 @@
  * API, `outlierBreakdown`, `symbolMissingCount`, `valueColumnIgnoredReason`,
  * `timePartColumns` — **không** nằm ở đây; xem `docs/restructures/`.
  */
+import { STORAGE_PORT } from '../../../src/shared/application/ports/storage.port';
+import { stubProviders } from '../../helpers/make-service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
 import {
@@ -28,7 +30,7 @@ import {
   FINGERPRINT_VERSION,
   readResolvedRunConfig,
   resolveColumnRef,
-} from '../../../src/modules/analysis/domain/input-fingerprint.util';
+} from '../../../src/modules/analysis/input-fingerprint.util';
 import {
   boxPlot,
   categoryTopN,
@@ -40,12 +42,15 @@ import {
   rateSeverity,
   severityReason,
   THRESHOLDS,
-} from '../../../src/modules/analysis/domain/impact.util';
-import { buildCorrV1Prompt, upperTriangleCells } from '../../../src/modules/analysis/domain/ai-grounding.util';
-import { buildReportSections } from '../../../src/modules/analysis/application/report-content.util';
-import { RunAnalysisHandler } from '../../../src/modules/analysis/application/commands/run-analysis.handler';
-import { CreateSummaryHandler } from '../../../src/modules/analysis/application/commands/create-summary.handler';
-import { ANALYSIS_REPOSITORY_PORT } from '../../../src/modules/analysis/domain/ports/analysis.repository.port';
+} from '../../../src/modules/analysis/impact.util';
+import {
+  buildCorrV1Prompt,
+  upperTriangleCells,
+} from '../../../src/modules/analysis/ai-grounding.util';
+import { buildReportSections } from '../../../src/modules/analysis/report-content.util';
+import { AnalysisService } from '../../../src/modules/analysis/analysis.service';
+import { AnalysisReportService } from '../../../src/modules/analysis/analysis-report.service';
+import { ANALYSIS_REPOSITORY_PORT } from '../../../src/modules/analysis/analysis.types';
 import { PROJECT_ACCESS_PORT } from '../../../src/modules/projects';
 import { DATASET_REPOSITORY_PORT, RECORD_QUERY_PORT } from '../../../src/modules/datasets';
 import { REALTIME_PORT } from '../../../src/modules/realtime';
@@ -410,7 +415,7 @@ describe('AN-32 — PDF: bảng tam giác trên, xếp theo |hệ số| giảm d
 // ── AN-18 / AN-45 — Tổng kết có mức ảnh hưởng; API không trả suspicions ──
 
 describe('AN-18 / AN-45 — Tổng kết có mức ảnh hưởng + thứ tự ưu tiên', () => {
-  let summaryHandler: CreateSummaryHandler;
+  let summaryHandler: AnalysisReportService;
   let repository: {
     findLatestRunByProject: jest.Mock;
     findResultByRun: jest.Mock;
@@ -472,16 +477,17 @@ describe('AN-18 / AN-45 — Tổng kết có mức ảnh hưởng + thứ tự �
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        CreateSummaryHandler,
+        ...stubProviders(STORAGE_PORT),
+        AnalysisReportService,
         { provide: PROJECT_ACCESS_PORT, useValue: { getProjectById: jest.fn(async () => ({ id: P, workspaceId: WS })) } },
         { provide: ANALYSIS_REPOSITORY_PORT, useValue: repository },
       ],
     }).compile();
-    summaryHandler = module.get(CreateSummaryHandler);
+    summaryHandler = module.get(AnalysisReportService);
   });
 
   it('AN-18: xếp cao → trung bình → thấp; kèm mức, luật, lý do', async () => {
-    const out = await summaryHandler.execute(P);
+    const out = await summaryHandler.createSummary(P);
     const summary = out.summary as {
       issues: { dq: string; column: string | null; severity: string; priority: number; rule: string; reason: string }[];
       thresholds: unknown[];
@@ -500,7 +506,7 @@ describe('AN-18 / AN-45 — Tổng kết có mức ảnh hưởng + thứ tự �
   });
 
   it('AN-18: khuyến nghị sinh theo từng vấn đề, không đề xuất xoá/sửa dữ liệu', async () => {
-    const out = await summaryHandler.execute(P);
+    const out = await summaryHandler.createSummary(P);
     const summary = out.summary as { recommendations: string[] };
     expect(summary.recommendations.length).toBeGreaterThanOrEqual(2);
     for (const r of summary.recommendations) {
@@ -510,7 +516,7 @@ describe('AN-18 / AN-45 — Tổng kết có mức ảnh hưởng + thứ tự �
   });
 
   it('AN-18: lưu `top_n` + `config_used` để PDF in được mục 2b', async () => {
-    const out = await summaryHandler.execute(P);
+    const out = await summaryHandler.createSummary(P);
     const summary = out.summary as { top_n: number; config_used: Record<string, unknown> };
     expect(summary.top_n).toBe(50);
     expect(summary.config_used.correlation_method).toBe('pearson');
@@ -518,7 +524,7 @@ describe('AN-18 / AN-45 — Tổng kết có mức ảnh hưởng + thứ tự �
   });
 
   it('AN-45: `suspicions` đi kèm Tổng kết nhưng là nhóm RIÊNG, không lẫn vào issues', async () => {
-    const out = await summaryHandler.execute(P);
+    const out = await summaryHandler.createSummary(P);
     const summary = out.summary as {
       issues: { dq: string }[];
       suspicions: { kind: string }[];
@@ -533,7 +539,7 @@ describe('AN-18 / AN-45 — Tổng kết có mức ảnh hưởng + thứ tự �
 // ── AN-20 — chặn quá tải ────────────────────────────────────────────────────
 
 describe('AN-20 — chặn quá tải (ANALYSIS_MAX_ROWS)', () => {
-  let runHandler: RunAnalysisHandler;
+  let runHandler: AnalysisService;
   let repository: { create: jest.Mock; findConfigByProject: jest.Mock };
 
   beforeEach(async () => {
@@ -543,7 +549,7 @@ describe('AN-20 — chặn quá tải (ANALYSIS_MAX_ROWS)', () => {
     };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        RunAnalysisHandler,
+        AnalysisService,
         { provide: PROJECT_ACCESS_PORT, useValue: { getProjectById: jest.fn(async () => ({ id: P, workspaceId: WS })) } },
         { provide: DATASET_REPOSITORY_PORT, useValue: { findByProject: jest.fn(async () => dataset([col(0, 'a', 'number')], { rowCount: 200_000 })) } },
         { provide: ANALYSIS_REPOSITORY_PORT, useValue: repository },
@@ -552,12 +558,12 @@ describe('AN-20 — chặn quá tải (ANALYSIS_MAX_ROWS)', () => {
         { provide: ConfigService, useValue: { get: (k: string, d: unknown) => (k === 'ANALYSIS_MAX_ROWS' ? 1000 : d) } },
       ],
     }).compile();
-    runHandler = module.get(RunAnalysisHandler);
+    runHandler = module.get(AnalysisService);
   });
 
   it('rowCount vượt giới hạn → ném lỗi, KHÔNG tạo run, KHÔNG đọc bản ghi', async () => {
     await expect(
-      runHandler.execute(P, {
+      runHandler.runAnalysis(P, {
         correlation_method: 'pearson',
         outlier_method: 'iqr',
         top_n: 50,
@@ -570,7 +576,7 @@ describe('AN-20 — chặn quá tải (ANALYSIS_MAX_ROWS)', () => {
 // ── GĐ12 — chặn xếp hàng phân tích đồng bộ (semaphore) ─────────────────────
 
 describe('GĐ12 — semaphore chặn xếp hàng phân tích đồng bộ', () => {
-  let runHandler: RunAnalysisHandler;
+  let runHandler: AnalysisService;
   let repository: { create: jest.Mock; findConfigByProject: jest.Mock };
   /** Gọi được trong lúc phân tích đang chạy → giữ slot, chặn lời gọi sau. */
   let releaseAnalysis: (() => void) | null = null;
@@ -583,7 +589,7 @@ describe('GĐ12 — semaphore chặn xếp hàng phân tích đồng bộ', () =
     };
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        RunAnalysisHandler,
+        AnalysisService,
         { provide: PROJECT_ACCESS_PORT, useValue: { getProjectById: jest.fn(async () => ({ id: P, workspaceId: WS })) } },
         {
           provide: DATASET_REPOSITORY_PORT,
@@ -619,19 +625,19 @@ describe('GĐ12 — semaphore chặn xếp hàng phân tích đồng bộ', () =
         },
       ],
     }).compile();
-    runHandler = module.get(RunAnalysisHandler);
+    runHandler = module.get(AnalysisService);
   });
 
   it('phân tích thứ nhất chiếm slot → phân tích thứ hai nhận 429 nghiệp vụ', async () => {
     const dto = { correlation_method: 'pearson', outlier_method: 'iqr', top_n: 50 } as const;
 
     // Lần 1: đang chạy (giữ slot).
-    const first = runHandler.execute(P, dto).catch(() => 'first-done');
+    const first = runHandler.runAnalysis(P, dto).catch(() => 'first-done');
     // Chờ tới khi lần 1 thực sự vào phần đọc bản ghi (đã chiếm slot).
     await new Promise((r) => setTimeout(r, 20));
 
     // Lần 2: phải bị từ chối ngay, KHÔNG chờ xếp hàng.
-    await expect(runHandler.execute(P, dto)).rejects.toMatchObject({
+    await expect(runHandler.runAnalysis(P, dto)).rejects.toMatchObject({
       code: 'LIMIT_EXCEEDED',
     });
 
@@ -642,7 +648,7 @@ describe('GĐ12 — semaphore chặn xếp hàng phân tích đồng bộ', () =
 
   it('sau khi lần đầu xong, slot được trả lại → lần sau chạy được', async () => {
     const dto = { correlation_method: 'pearson', outlier_method: 'iqr', top_n: 50 } as const;
-    const first = runHandler.execute(P, dto).catch(() => 'first-done');
+    const first = runHandler.runAnalysis(P, dto).catch(() => 'first-done');
     await new Promise((r) => setTimeout(r, 20));
     releaseAnalysis?.();
     await first;
@@ -650,14 +656,14 @@ describe('GĐ12 — semaphore chặn xếp hàng phân tích đồng bộ', () =
     // Lần 2 không còn bị chặn 429. Nó sẽ đi vào `listAllRecords` (giả) — lần này
     // không bị giữ lại nữa → trả về ngay, lỗi (nếu có) KHÔNG phải 429.
     await expect(
-      runHandler.execute(P, dto).catch((err: unknown) => err),
+      runHandler.runAnalysis(P, dto).catch((err: unknown) => err),
     ).resolves.not.toMatchObject({ code: 'LIMIT_EXCEEDED' });
   });
 
   it('giá trị ANALYSIS_MAX_CONCURRENCY sai → vẫn chạy được (fallback 1)', async () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        RunAnalysisHandler,
+        AnalysisService,
         { provide: PROJECT_ACCESS_PORT, useValue: { getProjectById: jest.fn(async () => ({ id: P, workspaceId: WS })) } },
         { provide: DATASET_REPOSITORY_PORT, useValue: { findByProject: jest.fn(async () => dataset([col(0, 'a', 'number')], { rowCount: 10 })) } },
         { provide: ANALYSIS_REPOSITORY_PORT, useValue: repository },
@@ -675,9 +681,9 @@ describe('GĐ12 — semaphore chặn xếp hàng phân tích đồng bộ', () =
         },
       ],
     }).compile();
-    const handler = module.get(RunAnalysisHandler);
+    const handler = module.get(AnalysisService);
     await expect(
-      handler.execute(P, { correlation_method: 'pearson', outlier_method: 'iqr', top_n: 50 }),
+      handler.runAnalysis(P, { correlation_method: 'pearson', outlier_method: 'iqr', top_n: 50 }),
     ).rejects.not.toMatchObject({ code: 'LIMIT_EXCEEDED' });
   });
 });

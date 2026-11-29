@@ -17,8 +17,8 @@ import {
   embedText,
   isEligibleForStore,
   mapFeedbackLabelToExampleLabel,
-} from '../../src/modules/analysis/domain/rag-few-shot.util';
-import type { IFewShotExample } from '../../src/modules/analysis/infrastructure/persistence/few-shot-example.schema';
+} from '../../src/modules/analysis/rag-few-shot.util';
+import type { IFewShotExample } from '../../src/modules/analysis/few-shot-example.schema';
 import type { IFindingFeedback } from '../../src/modules/feedback/finding-feedback.schema';
 import {
   DEFAULT_EMBEDDING_DIM,

@@ -5,10 +5,10 @@
  * Dùng `AnalysisNotifierService` thật + port giả (notifications / users / realtime),
  * để kiểm cả đường gọi `dispatchNotificationViaPorts`.
  */
-import { RunAnalysisHandler } from '../../../src/modules/analysis/application/commands/run-analysis.handler';
-import { IngestAiResultHandler } from '../../../src/modules/analysis/application/commands/ingest-ai-result.handler';
-import { AiWorkerService } from '../../../src/modules/analysis/application/services/ai-worker.service';
-import { AnalysisNotifierService } from '../../../src/modules/analysis/application/services/analysis-notifier.service';
+import { AnalysisService } from '../../../src/modules/analysis/analysis.service';
+import { AiWorkerService } from '../../../src/modules/analysis/ai-worker.service';
+import { AnalysisNotifierService } from '../../../src/modules/analysis/analysis-notifier.service';
+import { makeService } from '../../helpers/make-service';
 
 const P = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const WS = 'cccccccccccccccccccccccc';
@@ -81,11 +81,11 @@ function runHandler(notifier: AnalysisNotifierService, opts: { startedBy?: strin
     resolveUserProjectRole: jest.fn(async () => 'owner'),
     setHasDataset: jest.fn(async () => true),
   };
-  const h = new RunAnalysisHandler(
+  const h = new AnalysisService(
     projects as never, ds as never, repo as never, recs as never,
     undefined as never, config() as never, undefined as never, notifier,
   );
-  return () => h.execute(P, { correlation_method: 'pearson', outlier_method: 'iqr', top_n: 50 }, USER);
+  return () => h.runAnalysis(P, { correlation_method: 'pearson', outlier_method: 'iqr', top_n: 50 }, USER);
 }
 
 describe('NTT-02 / NTT-03 / NTT-04 — RunAnalysisHandler', () => {
@@ -152,8 +152,8 @@ describe('NTT-05 — IngestAiResultHandler', () => {
 
   it('grounding đạt → ai_analysis_ready "đã sẵn sàng", sourceEventId theo jobId + attempt', async () => {
     const n = notifierWith();
-    const h = new IngestAiResultHandler(repo() as never, undefined as never, undefined, n.notifier);
-    const r = await h.execute(JOB, {}, 'm');
+    const h = makeService(AnalysisService, { analysisRepository: repo(), notifier: n.notifier });
+    const r = await h.ingestAiResult(JOB, {}, 'm');
     expect(r.status).toBe('succeeded');
     expect(n.created[0]).toMatchObject({
       userId: USER,
@@ -166,8 +166,8 @@ describe('NTT-05 — IngestAiResultHandler', () => {
 
   it('grounding không đạt → ai_analysis_ready báo thất bại kèm AI_GROUNDING_FAILED', async () => {
     const n = notifierWith();
-    const h = new IngestAiResultHandler(repo() as never, undefined as never, undefined, n.notifier);
-    const r = await h.execute(JOB, 'khong-phai-object', 'm');
+    const h = makeService(AnalysisService, { analysisRepository: repo(), notifier: n.notifier });
+    const r = await h.ingestAiResult(JOB, 'khong-phai-object', 'm');
     expect(r.status).toBe('failed');
     expect(n.created[0]).toMatchObject({ type: 'ai_analysis_ready', title: 'Phần nhận xét AI thất bại' });
     expect(String(n.created[0]?.summary)).toContain('AI_GROUNDING_FAILED');
@@ -177,8 +177,8 @@ describe('NTT-05 — IngestAiResultHandler', () => {
     const n = notifierWith();
     const r = repo();
     r.findJobById.mockResolvedValueOnce({ ...job, status: 'skipped' });
-    const h = new IngestAiResultHandler(r as never, undefined as never, undefined, n.notifier);
-    await h.execute(JOB, {}, 'm');
+    const h = makeService(AnalysisService, { analysisRepository: r, notifier: n.notifier });
+    await h.ingestAiResult(JOB, {}, 'm');
     expect(n.notifications.createIfEventNotExists).not.toHaveBeenCalled();
   });
 });
@@ -195,8 +195,10 @@ describe('NTT-06 — AiWorkerService', () => {
     };
     const w = new AiWorkerService(
       repo as never,
-      { execute: jest.fn(async () => 'prompt') } as never,
-      { execute: jest.fn(async () => ({ status: 'failed' })) } as never,
+      {
+        buildPromptForJob: jest.fn(async () => 'prompt'),
+        ingestAiResult: jest.fn(async () => ({ status: 'failed' })),
+      } as never,
       { complete: jest.fn(async () => ({ text: 'khong phai json', modelId: null, durationMs: 1 })) } as never,
       config({ AI_MAX_RETRIES: 2 }) as never,
       { check: jest.fn(), canAcceptAiJob: jest.fn(() => true), blockReason: jest.fn(() => null) } as never,

@@ -7,7 +7,7 @@
  *   2. Font được NHÚNG trong file (FontFile2) → không phụ thuộc font máy đọc.
  *   3. Nội dung tiếng Việt còn nguyên dấu khi trích xuất text.
  */
-import { buildReportPdfAsync } from '../../../src/modules/analysis/application/pdf-builder.util';
+import { buildReportPdfAsync } from '../../../src/modules/analysis/pdf-builder.util';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';

@@ -1,3 +1,5 @@
+import { PASSWORD_HASHER_PORT } from '../../../src/modules/auth/auth.types';
+import { stubProviders } from '../../helpers/make-service';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   AUTH_SESSION_POLICY_PORT,
@@ -6,13 +8,11 @@ import {
   AUTH_USER_LOOKUP_PORT,
   type AuthSessionRecord,
   type AuthUserLookup,
-} from '../../../src/modules/auth/domain/ports/auth-session.port';
-import {
   GOOGLE_OAUTH_PORT,
   type GoogleProfile,
-} from '../../../src/modules/auth/domain/ports/google-oauth.port';
-import { LoginWithGoogleHandler } from '../../../src/modules/auth/application/commands/login-with-google.handler';
-import { GoogleOAuthAdapter } from '../../../src/modules/auth/infrastructure/security/google-oauth.adapter';
+} from '../../../src/modules/auth/auth.types';
+import { AuthService } from '../../../src/modules/auth/auth.service';
+import { GoogleOAuthAdapter } from '../../../src/modules/auth/google-oauth.adapter';
 import { StatusError } from '../../../src/shared/application/errors';
 import { ConflictError, ForbiddenError } from '../../../src/shared/domain/errors';
 
@@ -59,7 +59,7 @@ function sessionRecord(overrides: Partial<AuthSessionRecord> = {}): AuthSessionR
 }
 
 describe('Buoc 6 / Nhom B — Google OAuth 2.0 (AUTH-03)', () => {
-  let handler: LoginWithGoogleHandler;
+  let handler: AuthService;
   let google: {
     isConfigured: jest.Mock;
     buildAuthorizationUrl: jest.Mock;
@@ -93,7 +93,8 @@ describe('Buoc 6 / Nhom B — Google OAuth 2.0 (AUTH-03)', () => {
 
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        LoginWithGoogleHandler,
+        ...stubProviders(AUTH_USER_LOOKUP_PORT, PASSWORD_HASHER_PORT, AUTH_SESSION_PORT, AUTH_SESSION_POLICY_PORT, AUTH_TOKEN_ISSUER_PORT, GOOGLE_OAUTH_PORT),
+        AuthService,
         { provide: GOOGLE_OAUTH_PORT, useValue: google },
         { provide: AUTH_USER_LOOKUP_PORT, useValue: users },
         { provide: AUTH_SESSION_PORT, useValue: sessions },
@@ -108,13 +109,13 @@ describe('Buoc 6 / Nhom B — Google OAuth 2.0 (AUTH-03)', () => {
       ],
     }).compile();
 
-    handler = module.get<LoginWithGoogleHandler>(LoginWithGoogleHandler);
+    handler = module.get<AuthService>(AuthService);
   });
 
   // ── Luồng chính ────────────────────────────────────────────────────────
 
   it('google_id chua gan + email moi -> tao tai khoan va phat token', async () => {
-    const res = await handler.execute('code-abc', STATE, STATE, '127.0.0.1', 'UA');
+    const res = await handler.loginWithGoogle('code-abc', STATE, STATE, '127.0.0.1', 'UA');
 
     expect(users.findByGoogleId).toHaveBeenCalledWith('google-sub-1');
     expect(users.createWithGoogle).toHaveBeenCalledWith({
@@ -134,7 +135,7 @@ describe('Buoc 6 / Nhom B — Google OAuth 2.0 (AUTH-03)', () => {
   it('google_id da gan -> dang nhap tai khoan do, KHONG tao tai khoan moi', async () => {
     users.findByGoogleId.mockResolvedValue(userRecord({ id: 'user-existing' }));
 
-    const res = await handler.execute('code-abc', STATE, STATE);
+    const res = await handler.loginWithGoogle('code-abc', STATE, STATE);
 
     expect(users.createWithGoogle).not.toHaveBeenCalled();
     expect(users.findByEmail).not.toHaveBeenCalled();
@@ -145,7 +146,7 @@ describe('Buoc 6 / Nhom B — Google OAuth 2.0 (AUTH-03)', () => {
   it('email da co tai khoan nhung chua gan google -> lien ket tu dong (email da xac minh)', async () => {
     users.findByEmail.mockResolvedValue(userRecord({ googleId: null, passwordHash: 'hashed' }));
 
-    await handler.execute('code-abc', STATE, STATE);
+    await handler.loginWithGoogle('code-abc', STATE, STATE);
     expect(users.linkGoogleId).toHaveBeenCalledWith('user-1', 'google-sub-1');
     expect(users.createWithGoogle).not.toHaveBeenCalled();
     expect(sessions.createSession).toHaveBeenCalled();
@@ -155,7 +156,7 @@ describe('Buoc 6 / Nhom B — Google OAuth 2.0 (AUTH-03)', () => {
     users.findByEmail.mockResolvedValue(userRecord({ googleId: null, passwordHash: 'hashed' }));
     users.linkGoogleId.mockResolvedValue(null);
 
-    await expect(handler.execute('code-abc', STATE, STATE)).rejects.toBeInstanceOf(ConflictError);
+    await expect(handler.loginWithGoogle('code-abc', STATE, STATE)).rejects.toBeInstanceOf(ConflictError);
     expect(users.createWithGoogle).not.toHaveBeenCalled();
     expect(sessions.createSession).not.toHaveBeenCalled();
   });
@@ -165,8 +166,8 @@ describe('Buoc 6 / Nhom B — Google OAuth 2.0 (AUTH-03)', () => {
   it('email chua xac minh -> 401 VALIDATION_ERROR', async () => {
     google.exchangeCode.mockResolvedValue({ ...PROFILE, emailVerified: false });
 
-    await expect(handler.execute('code-abc', STATE, STATE)).rejects.toBeInstanceOf(StatusError);
-    await expect(handler.execute('code-abc', STATE, STATE)).rejects.toMatchObject({
+    await expect(handler.loginWithGoogle('code-abc', STATE, STATE)).rejects.toBeInstanceOf(StatusError);
+    await expect(handler.loginWithGoogle('code-abc', STATE, STATE)).rejects.toMatchObject({
       status: 401,
       code: 'VALIDATION_ERROR',
     });
@@ -176,7 +177,7 @@ describe('Buoc 6 / Nhom B — Google OAuth 2.0 (AUTH-03)', () => {
   it('tai khoan bi blocked -> Forbidden', async () => {
     users.findByGoogleId.mockResolvedValue(userRecord({ status: 'blocked' }));
 
-    await expect(handler.execute('code-abc', STATE, STATE)).rejects.toBeInstanceOf(ForbiddenError);
+    await expect(handler.loginWithGoogle('code-abc', STATE, STATE)).rejects.toBeInstanceOf(ForbiddenError);
     expect(sessions.createSession).not.toHaveBeenCalled();
   });
 
@@ -189,7 +190,7 @@ describe('Buoc 6 / Nhom B — Google OAuth 2.0 (AUTH-03)', () => {
       ),
     );
 
-    await expect(handler.execute('code-abc', 'state-khac', STATE)).rejects.toBeInstanceOf(
+    await expect(handler.loginWithGoogle('code-abc', 'state-khac', STATE)).rejects.toBeInstanceOf(
       StatusError,
     );
     expect(users.createWithGoogle).not.toHaveBeenCalled();

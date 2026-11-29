@@ -1,21 +1,34 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { Types } from 'mongoose';
-import { RECORD_QUERY_PORT } from '../../../src/modules/datasets/domain/ports/record-query.port';
-import { DATASET_REPOSITORY_PORT } from '../../../src/modules/datasets/domain/ports/dataset.repository.port';
+import {
+  RECORD_QUERY_PORT,
+  DATASET_REPOSITORY_PORT,
+} from '../../../src/modules/datasets/datasets.types';
 import { CursorCodec } from '../../../src/shared/domain/pagination/cursor-codec';
 import {
   bindRecordCursor,
   computeRecordQueryHash,
   unbindRecordCursor,
 } from '../../../src/shared/domain/pagination/record-keyset-cursor';
+import { createHandlerProxy, type ProxyOf } from '../../helpers/handler-proxy';
+import { dataviewHandlers } from '../../helpers/module-handlers';
+import {
+  QueryRecordsBodySchema,
+  QueryRecordsSchema,
+} from '../../../src/modules/data-view/data-view.controller';
+
+
+
+
+
 
 /** Mã băm của truy vấn không lọc/không tìm (GET /records, POST không filters) — v16 DL-1. */
 const EMPTY_QUERY = { queryHash: computeRecordQueryHash([]) };
 /** Cursor trong (của port) bọc theo truy vấn rỗng, như service trả ra — v16 DL-3. */
 const wrapEmpty = (inner: string): string => bindRecordCursor(inner, EMPTY_QUERY) as string;
-import { createHandlerProxy, type ProxyOf } from '../../helpers/handler-proxy';
-import { dataviewHandlers } from '../../helpers/module-handlers';
-import { QueryRecordsBodySchema, QueryRecordsSchema } from '../../../src/modules/data-view/data-view.controller';
+
+
+
 
 const mockDatasetId = new Types.ObjectId();
 const mockDatasetDoc = {

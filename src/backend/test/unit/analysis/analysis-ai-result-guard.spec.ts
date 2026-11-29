@@ -6,15 +6,18 @@
 import { ConfigService } from '@nestjs/config';
 import { Types } from 'mongoose';
 import { CaslAbilityFactory } from '../../../src/shared/interfaces/casl/casl-ability.factory';
-import { CHECK_POLICIES_KEY, type PolicyHandler } from '../../../src/shared/interfaces/casl/check-policies.decorator';
+import {
+  CHECK_POLICIES_KEY,
+  type PolicyHandler,
+} from '../../../src/shared/interfaces/casl/check-policies.decorator';
 import { Action } from '../../../src/shared/domain/security/action';
 import type { CurrentUser } from '../../../src/shared/domain/security/current-user';
-import { AnalysisController } from '../../../src/modules/analysis/presentation/controllers/analysis.controller';
-import { IngestAiResultHandler } from '../../../src/modules/analysis/application/commands/ingest-ai-result.handler';
-import { RetryJobHandler } from '../../../src/modules/analysis/application/commands/retry-job.handler';
+import { AnalysisController } from '../../../src/modules/analysis/analysis.controller';
+import { AnalysisService } from '../../../src/modules/analysis/analysis.service';
 import { NotFoundError } from '../../../src/shared/domain/errors';
-import type { AnalysisRepositoryPort } from '../../../src/modules/analysis/domain/ports/analysis.repository.port';
+import type { AnalysisRepositoryPort } from '../../../src/modules/analysis/analysis.types';
 import type { AuditLoggerPort } from '../../../src/modules/audit';
+import { makeService } from '../../helpers/make-service';
 
 const ws = new Types.ObjectId().toHexString();
 const project = new Types.ObjectId().toHexString();
@@ -67,11 +70,7 @@ describe('VAT-06 — POST /analysis/jobs/:jobId/result chỉ SYS-ADMIN (VA-1)', 
     const ingest = { execute: jest.fn() };
     const config = { get: jest.fn().mockImplementation((k: string) => (k === 'NODE_ENV' ? 'production' : undefined)) };
     const controller = new AnalysisController(
-      ingest as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
+      { ingestAiResult: ingest.execute } as never,
       config as unknown as ConfigService,
     );
     await expect(
@@ -85,7 +84,7 @@ describe('VAT-06 — POST /analysis/jobs/:jobId/result chỉ SYS-ADMIN (VA-1)', 
     const saved = process.env.NODE_ENV;
     process.env.NODE_ENV = 'production';
     try {
-      const controller = new AnalysisController(ingest as never, {} as never, {} as never, {} as never, {} as never);
+      const controller = new AnalysisController({ ingestAiResult: ingest.execute } as never);
       await expect(
         controller.ingestAiResult(jobId, { userId: 'u', role: 'admin' } as never, { result: {} }),
       ).rejects.toBeInstanceOf(NotFoundError);
@@ -99,11 +98,7 @@ describe('VAT-06 — POST /analysis/jobs/:jobId/result chỉ SYS-ADMIN (VA-1)', 
     const ingest = { execute: jest.fn().mockResolvedValue({ jobId, status: 'failed' }) };
     const config = { get: jest.fn().mockReturnValue('development') };
     const controller = new AnalysisController(
-      ingest as never,
-      {} as never,
-      {} as never,
-      {} as never,
-      {} as never,
+      { ingestAiResult: ingest.execute } as never,
       config as unknown as ConfigService,
     );
     await controller.ingestAiResult(jobId, { userId: 'admin-1', role: 'admin' } as never, { result: {}, modelId: 'm' });
@@ -141,8 +136,8 @@ describe('VAT-07 — audit job AI (VA-2)', () => {
 
   it('retry qua HTTP ⇒ AI_JOB_RETRIED (actor, jobId, projectId)', async () => {
     const audit: AuditLoggerPort = { log: jest.fn().mockResolvedValue(undefined) };
-    const handler = new RetryJobHandler(repo(), audit);
-    await handler.execute(jobId, { userId: 'u1', role: 'analyst' });
+    const handler = makeService(AnalysisService, { analysisRepository: repo(), audit });
+    await handler.retryJob(jobId, { userId: 'u1', role: 'analyst' });
     expect(audit.log).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'AI_JOB_RETRIED',
@@ -157,8 +152,8 @@ describe('VAT-07 — audit job AI (VA-2)', () => {
 
   it('nạp kết quả qua HTTP ⇒ AI_RESULT_INGESTED; worker (không actor) ⇒ không ghi', async () => {
     const audit: AuditLoggerPort = { log: jest.fn().mockResolvedValue(undefined) };
-    const handler = new IngestAiResultHandler(repo(), undefined as never, audit);
-    await handler.execute(jobId, {}, 'm', { userId: 'admin-1', role: 'admin' });
+    const handler = makeService(AnalysisService, { analysisRepository: repo(), audit });
+    await handler.ingestAiResult(jobId, {}, 'm', { userId: 'admin-1', role: 'admin' });
     expect(audit.log).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'AI_RESULT_INGESTED',
@@ -168,18 +163,14 @@ describe('VAT-07 — audit job AI (VA-2)', () => {
       }),
     );
     (audit.log as jest.Mock).mockClear();
-    await handler.execute(jobId, {}, 'm');
+    await handler.ingestAiResult(jobId, {}, 'm');
     expect(audit.log).not.toHaveBeenCalled();
   });
 
   it('job đã bị thay thế (skipped) ⇒ vẫn ghi audit với status skipped', async () => {
     const audit: AuditLoggerPort = { log: jest.fn().mockResolvedValue(undefined) };
-    const handler = new IngestAiResultHandler(
-      repo({ findJobById: jest.fn().mockResolvedValue({ ...job, status: 'skipped' }) }),
-      undefined as never,
-      audit,
-    );
-    const r = await handler.execute(jobId, {}, undefined, { userId: 'admin-1', role: 'admin' });
+    const handler = makeService(AnalysisService, { analysisRepository: repo({ findJobById: jest.fn().mockResolvedValue({ ...job, status: 'skipped' }) }), audit });
+    const r = await handler.ingestAiResult(jobId, {}, undefined, { userId: 'admin-1', role: 'admin' });
     expect(r.skipped).toBe(true);
     expect(audit.log).toHaveBeenCalledWith(
       expect.objectContaining({ metadata: expect.objectContaining({ status: 'skipped' }) }),

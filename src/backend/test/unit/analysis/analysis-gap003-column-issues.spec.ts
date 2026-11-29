@@ -18,12 +18,12 @@
  */
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
-import { RunAnalysisHandler } from '../../../src/modules/analysis/application/commands/run-analysis.handler';
-import { ANALYSIS_REPOSITORY_PORT } from '../../../src/modules/analysis/domain/ports/analysis.repository.port';
+import { AnalysisService } from '../../../src/modules/analysis/analysis.service';
+import { ANALYSIS_REPOSITORY_PORT } from '../../../src/modules/analysis/analysis.types';
 import { PROJECT_ACCESS_PORT } from '../../../src/modules/projects';
 import { DATASET_REPOSITORY_PORT, RECORD_QUERY_PORT } from '../../../src/modules/datasets';
 import { REALTIME_PORT } from '../../../src/modules/realtime';
-import { detectColumnIssues } from '../../../src/modules/datasets/domain/entities/dataset.entity';
+import { detectColumnIssues } from '../../../src/modules/datasets/datasets.types';
 
 const P = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const WS = 'cccccccccccccccccccccccc';
@@ -75,7 +75,7 @@ const dataset = (columns: Col[], over: Record<string, unknown> = {}) => ({
 });
 
 describe('GAP-003 — gate lỗi tên cột chặn phân tích', () => {
-  let runHandler: RunAnalysisHandler;
+  let runHandler: AnalysisService;
   let repository: {
     create: jest.Mock;
     findConfigByProject: jest.Mock;
@@ -107,7 +107,7 @@ describe('GAP-003 — gate lỗi tên cột chặn phân tích', () => {
     listAllRecords = jest.fn(async () => []);
     const module: TestingModule = await Test.createTestingModule({
       providers: [
-        RunAnalysisHandler,
+        AnalysisService,
         {
           provide: PROJECT_ACCESS_PORT,
           useValue: { getProjectById: jest.fn(async () => ({ id: P, workspaceId: WS })) },
@@ -136,11 +136,11 @@ describe('GAP-003 — gate lỗi tên cột chặn phân tích', () => {
         },
       ],
     }).compile();
-    runHandler = module.get(RunAnalysisHandler);
+    runHandler = module.get(AnalysisService);
   };
 
   const run = () =>
-    runHandler.execute(P, {
+    runHandler.runAnalysis(P, {
       correlation_method: 'pearson',
       outlier_method: 'iqr',
       top_n: 50,

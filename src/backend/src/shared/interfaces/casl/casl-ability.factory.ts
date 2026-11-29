@@ -6,7 +6,7 @@ import type { CurrentUser } from '../../domain/security/current-user';
 
 /**
  * `CurrentUser` được khai báo ở `shared/domain/security/current-user.ts`
- * (tầng Domain, thuần TypeScript) vì tầng Application của module cũng cần
+ * (tầng Domain, thuần TypeScript) vì các service trong module cũng cần
  * dùng nó mà không được phụ thuộc vào `shared/interfaces/`.
  * Vẫn re-export tại đây để giữ public contract cũ của `casl-ability.factory`.
  */
@@ -159,7 +159,7 @@ export class CaslAbilityFactory {
 
     // 5. Tạo workspace — mọi user đã đăng nhập đều được phép (kể cả khi đã
     //    có workspace). Giới hạn số lượng tối đa được áp dụng ở tầng nghiệp vụ
-    //    (`CreateWorkspaceHandler` → MAX_WORKSPACES_PER_USER).
+    //    (`WorkspacesService.createWorkspace` → MAX_WORKSPACES_PER_USER).
     can(Action.Create, 'Workspace');
 
     return build();

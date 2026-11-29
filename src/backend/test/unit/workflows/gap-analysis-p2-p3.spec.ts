@@ -6,29 +6,21 @@
  * P3: `GET /admin/users` chuyển từ offset pagination (`page`/`total`) sang
  *     **keyset cursor** + `sortBy`/`sortOrder` để khớp §3.4.
  */
+import { makeService } from '../../helpers/make-service';
 import { Test, TestingModule } from '@nestjs/testing';
 import { INestApplication, CanActivate, ExecutionContext } from '@nestjs/common';
 import request from 'supertest';
 import { AllExceptionsFilter } from '../../../src/shared/interfaces/filters/all-exceptions.filter';
-import { TransformInterceptor } from '../../../src/shared/interfaces/interceptors/transform.interceptor';
-import { AuthController } from '../../../src/modules/auth/presentation/controllers/auth.controller';
-import { AdminUsersController } from '../../../src/modules/users/presentation/controllers/admin-users.controller';
+import {
+  TransformInterceptor,
+} from '../../../src/shared/interfaces/interceptors/transform.interceptor';
+import { AuthController } from '../../../src/modules/auth/auth.controller';
+import { AdminUsersController } from '../../../src/modules/users/admin-users.controller';
 import { JwtAuthGuard } from '../../../src/shared/interfaces/guards/jwt-auth.guard';
 import { RolesGuard } from '../../../src/shared/interfaces/guards/roles.guard';
-import { GetSessionByIdHandler } from '../../../src/modules/auth/application/queries/get-session-by-id.handler';
-import { FindPagedHandler } from '../../../src/modules/users/application/queries/find-paged.handler';
-import { USER_REPOSITORY_PORT } from '../../../src/modules/users/domain/ports/user.repository.port';
-import { FindByIdHandler } from '../../../src/modules/users/application/queries/find-by-id.handler';
-import { LoginWithGoogleHandler } from '../../../src/modules/auth/application/commands/login-with-google.handler';
-import { ChangePasswordHandler } from '../../../src/modules/auth/application/commands/change-password.handler';
-import { ForgotPasswordHandler } from '../../../src/modules/auth/application/commands/forgot-password.handler';
-import { LoginHandler } from '../../../src/modules/auth/application/commands/login.handler';
-import { LogoutHandler } from '../../../src/modules/auth/application/commands/logout.handler';
-import { RefreshAccessTokenHandler } from '../../../src/modules/auth/application/commands/refresh-access-token.handler';
-import { RegisterHandler } from '../../../src/modules/auth/application/commands/register.handler';
-import { ResetPasswordHandler } from '../../../src/modules/auth/application/commands/reset-password.handler';
-import { RevokeSessionHandler } from '../../../src/modules/auth/application/commands/revoke-session.handler';
-import { GetSessionsHandler } from '../../../src/modules/auth/application/queries/get-sessions.handler';
+import { AuthService } from '../../../src/modules/auth/auth.service';
+import { UsersService } from '../../../src/modules/users/users.service';
+import { USER_REPOSITORY_PORT } from '../../../src/modules/users/users.types';
 import { encodeKeysetCursor } from '../../../src/shared/domain/pagination/keyset-cursor';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -75,17 +67,12 @@ describe('P2 — GET /auth/sessions/me', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AuthController],
       providers: [
-        { provide: GetSessionByIdHandler, useValue: { execute: executeSpy } },
-        { provide: LoginWithGoogleHandler, useValue: {} },
-        { provide: ChangePasswordHandler, useValue: {} },
-        { provide: ForgotPasswordHandler, useValue: {} },
-        { provide: LoginHandler, useValue: {} },
-        { provide: LogoutHandler, useValue: {} },
-        { provide: RefreshAccessTokenHandler, useValue: {} },
-        { provide: RegisterHandler, useValue: {} },
-        { provide: ResetPasswordHandler, useValue: {} },
-        { provide: RevokeSessionHandler, useValue: {} },
-        { provide: GetSessionsHandler, useValue: {} },
+        {
+          provide: AuthService,
+          useValue: {
+            getSessionById: executeSpy,
+          },
+        },
       ],
     })
       .overrideGuard(JwtAuthGuard)
@@ -110,7 +97,7 @@ describe('P2 — GET /auth/sessions/me', () => {
     // Đọc source controller để kiểm tra **thứ tự khai báo** (NestJS match theo thứ tự).
     // Chỉ xét dòng decorator thực sự (`@Get(...)` ở đầu dòng), không tính comment.
     const source = readFileSync(
-      join(__dirname, '../../../src/modules/auth/presentation/controllers/auth.controller.ts'),
+      join(__dirname, '../../../src/modules/auth/auth.controller.ts'),
       'utf8',
     );
     const lines = source.split('\n');
@@ -187,8 +174,10 @@ describe('P3 — GET /admin/users keyset cursor + sortBy/sortOrder', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [AdminUsersController],
       providers: [
-        FindPagedHandler,
-        { provide: FindByIdHandler, useValue: { execute: findById } },
+        {
+          provide: UsersService,
+          useValue: makeService(UsersService, { users: { findPaged }, findById }),
+        },
         { provide: USER_REPOSITORY_PORT, useValue: { findPaged } },
       ],
     })

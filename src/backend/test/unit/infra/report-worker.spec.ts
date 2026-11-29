@@ -10,8 +10,8 @@
  */
 import { Test, TestingModule } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
-import { ReportWorkerService } from '../../../src/modules/analysis/application/report-worker.service';
-import { ANALYSIS_REPOSITORY_PORT } from '../../../src/modules/analysis/domain/ports/analysis.repository.port';
+import { ReportWorkerService } from '../../../src/modules/analysis/report-worker.service';
+import { ANALYSIS_REPOSITORY_PORT } from '../../../src/modules/analysis/analysis.types';
 import { STORAGE_PORT } from '../../../src/shared/application/ports/storage.port';
 
 const PROJECT_ID = '65f0000000000000000000b2';

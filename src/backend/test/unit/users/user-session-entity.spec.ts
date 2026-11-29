@@ -1,11 +1,8 @@
 /**
  * Unit test thuần cho aggregate `UserSession` (Bước 3 — Rich Domain Model).
  */
-import { UserSession } from '../../../src/modules/users/domain/entities/user-session.entity';
-import {
-  ConflictError,
-  ForbiddenError,
-} from '../../../src/shared/domain/errors';
+import { UserSession } from '../../../src/modules/users/users.types';
+import { ConflictError, ForbiddenError } from '../../../src/shared/domain/errors';
 
 const NOW = new Date('2026-01-01T00:00:00.000Z');
 

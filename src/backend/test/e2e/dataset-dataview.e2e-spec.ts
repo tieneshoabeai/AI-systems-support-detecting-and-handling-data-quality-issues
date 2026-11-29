@@ -2,21 +2,18 @@ import { Test, TestingModule } from '@nestjs/testing';
 import { ExecutionContext, INestApplication } from '@nestjs/common';
 import request from 'supertest';
 import { AllExceptionsFilter } from '../../src/shared/interfaces/filters/all-exceptions.filter';
-import { TransformInterceptor } from '../../src/shared/interfaces/interceptors/transform.interceptor';
+import {
+  TransformInterceptor,
+} from '../../src/shared/interfaces/interceptors/transform.interceptor';
 import { RequestIdMiddleware } from '../../src/shared/interfaces/middleware/request-id.middleware';
 import { JwtAuthGuard } from '../../src/shared/interfaces/guards/jwt-auth.guard';
 import { PoliciesGuard } from '../../src/shared/interfaces/casl/policies.guard';
-import { DatasetsController } from '../../src/modules/datasets/presentation/controllers/datasets.controller';
+import { DatasetsController } from '../../src/modules/datasets/datasets.controller';
 import { DataViewController } from '../../src/modules/data-view/data-view.controller';
 import { Dataset } from '../../src/modules/datasets';
 import { DataViewService } from '../../src/modules/data-view/data-view.service';
 import { AUDIT_LOGGER_PORT } from '../../src/modules/audit';
-import { DeleteDatasetHandler } from '../../src/modules/datasets/application/commands/delete-dataset.handler';
-import { IngestDatasetStreamHandler } from '../../src/modules/datasets/application/commands/ingest-dataset-stream.handler';
-import { DownloadDatasetFileHandler } from '../../src/modules/datasets/application/queries/download-dataset-file.handler';
-import { GetDatasetByIdHandler } from '../../src/modules/datasets/application/queries/get-dataset-by-id.handler';
-import { GetDatasetByProjectIdHandler } from '../../src/modules/datasets/application/queries/get-dataset-by-project-id.handler';
-import { GetDatasetSchemaHandler } from '../../src/modules/datasets/application/queries/get-dataset-schema.handler';
+import { DatasetsService } from '../../src/modules/datasets/datasets.service';
 
 const UID = '507f1f77bcf86cd799439011';
 const PRJID = '507f1f77bcf86cd799439013';
@@ -46,12 +43,17 @@ describe('E2E — Datasets + DataView', () => {
     const module: TestingModule = await Test.createTestingModule({
       controllers: [DatasetsController, DataViewController],
       providers: [
-        { provide: DeleteDatasetHandler, useValue: delDs },
-        { provide: IngestDatasetStreamHandler, useValue: ingest },
-        { provide: DownloadDatasetFileHandler, useValue: dlFile },
-        { provide: GetDatasetByIdHandler, useValue: getById },
-        { provide: GetDatasetByProjectIdHandler, useValue: getByPrj },
-        { provide: GetDatasetSchemaHandler, useValue: getSchema },
+        {
+          provide: DatasetsService,
+          useValue: {
+            deleteDataset: delDs.execute,
+            ingestDatasetStream: ingest.execute,
+            downloadDatasetFile: dlFile.execute,
+            getDatasetById: getById.execute,
+            getDatasetByProjectId: getByPrj.execute,
+            getDatasetSchema: getSchema.execute,
+          },
+        },
         { provide: DataViewService, useValue: dataView },
         { provide: AUDIT_LOGGER_PORT, useValue: { log: jest.fn() } },
       ],

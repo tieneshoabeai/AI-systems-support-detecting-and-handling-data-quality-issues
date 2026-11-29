@@ -1,12 +1,8 @@
 /**
  * Unit test thuần cho aggregate `IssueReport` (Bước 3 — Rich Domain Model).
  */
-import { IssueReport } from '../../../src/modules/issues/domain/entities/issue-report.entity';
-import {
-  ConflictError,
-  ForbiddenError,
-  ValidationError,
-} from '../../../src/shared/domain/errors';
+import { IssueReport } from '../../../src/modules/issues/issues.types';
+import { ConflictError, ForbiddenError, ValidationError } from '../../../src/shared/domain/errors';
 
 const NOW = new Date('2026-01-01T00:00:00.000Z');
 

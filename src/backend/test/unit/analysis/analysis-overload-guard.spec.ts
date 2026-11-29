@@ -12,7 +12,7 @@ import {
   assertAnalysisRowLimit,
   DEFAULT_ANALYSIS_MAX_ROWS,
   resolveAnalysisMaxRows,
-} from '../../../src/modules/analysis/application/analysis-limit.util';
+} from '../../../src/modules/analysis/analysis-limit.util';
 import { ERROR_CODES } from '../../../src/shared/domain/errors/error-codes';
 
 describe('GĐ0 — chống quá tải máy (ANALYSIS_MAX_ROWS)', () => {

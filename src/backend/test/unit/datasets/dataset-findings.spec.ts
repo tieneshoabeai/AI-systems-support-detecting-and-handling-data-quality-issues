@@ -4,9 +4,12 @@
  * Vì dataset **bất biến** sau khi nạp, mọi vấn đề phải được báo cáo kèm
  * **vị trí lỗi cụ thể** để người dùng tự sửa file rồi xoá & nạp lại.
  */
-import { DatasetFindingService } from '../../../src/modules/datasets/application/services/dataset-finding.service';
-import { makeFinding } from '../../../src/modules/datasets/domain/services/finding.util';
-import type { DatasetColumn, DatasetColumnIssue } from '../../../src/modules/datasets/domain/entities/dataset.entity';
+import { DatasetFindingService } from '../../../src/modules/datasets/dataset-finding.service';
+import { makeFinding } from '../../../src/modules/datasets/finding.util';
+import type {
+  DatasetColumn,
+  DatasetColumnIssue,
+} from '../../../src/modules/datasets/datasets.types';
 
 describe('Mục "Phát hiện" (findings)', () => {
   const service = new DatasetFindingService();

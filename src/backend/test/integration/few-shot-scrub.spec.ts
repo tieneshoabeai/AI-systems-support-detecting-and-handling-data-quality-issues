@@ -8,13 +8,13 @@ import { Connection, Model, Types } from 'mongoose';
 import {
   FewShotExampleSchema,
   type IFewShotExample,
-} from '../../src/modules/analysis/infrastructure/persistence/few-shot-example.schema';
+} from '../../src/modules/analysis/few-shot-example.schema';
 import {
   FindingFeedbackSchema,
   type IFindingFeedback,
 } from '../../src/modules/feedback/finding-feedback.schema';
 import { buildFindingExampleDraft, isTemplatedDescription } from '../../src/modules/feedback';
-import { embedText } from '../../src/modules/analysis/domain/rag-few-shot.util';
+import { embedText } from '../../src/modules/analysis/rag-few-shot.util';
 import { DEFAULT_EMBEDDING_DIM } from '../../src/shared/domain/utils/embedding-dim.util';
 import { runFewShotScrub } from '../../scripts/lib/few-shot-scrub';
 import { detectInfra, openTestConnection } from '../helpers/test-infra';

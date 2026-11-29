@@ -7,20 +7,22 @@
  * Phan 13 v8 muc 3.20 — test AN-01 → AN-10 cho dot hoan thien module analysis (2026-11-17).
  * Dung fake repository/service (khong can Mongo) de kiem hanh vi tang application.
  */
-import { LegacySummaryService as SummaryService } from './legacy-analysis-facade';
-import { LegacyAnalysisService as AnalysisService } from './legacy-analysis-facade';
-import { RemovedServicePlaceholder as ProjectAccessService } from './legacy-analysis-facade';
-import { RemovedServicePlaceholder as StalenessService } from './legacy-analysis-facade';
-import { ReportWorkerService } from '../../../../src/modules/analysis/application/report-worker.service';
-import { buildReportSections } from '../../../../src/modules/analysis/application/report-content.util';
-import { resolveTopN } from '../../../../src/modules/analysis/domain/top-n.util';
+import {
+  LegacySummaryService as SummaryService,
+  LegacyAnalysisService as AnalysisService,
+  RemovedServicePlaceholder as ProjectAccessService,
+  RemovedServicePlaceholder as StalenessService,
+} from './legacy-analysis-facade';
+import { ReportWorkerService } from '../../../../src/modules/analysis/report-worker.service';
+import { buildReportSections } from '../../../../src/modules/analysis/report-content.util';
+import { resolveTopN } from '../../../../src/modules/analysis/top-n.util';
 import type {
   AiJobRecord,
   AnalysisResultRecord,
   AnalysisRunRecord,
   ProjectSaveRecord,
   ReportJobRecord,
-} from '../../../../src/modules/analysis/domain/ports/analysis.repository.port';
+} from '../../../../src/modules/analysis/analysis.types';
 
 const P = 'aaaaaaaaaaaaaaaaaaaaaaaa';
 const P_OTHER = 'bbbbbbbbbbbbbbbbbbbbbbbb';

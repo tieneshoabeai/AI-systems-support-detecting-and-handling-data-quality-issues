@@ -13,13 +13,14 @@
  */
 import { Test } from '@nestjs/testing';
 import { ConfigService } from '@nestjs/config';
-import { AiWorkerService } from '../../../src/modules/analysis/application/services/ai-worker.service';
-import { extractJsonObject } from '../../../src/modules/analysis/application/ports/ai-inference.port';
-import { ANALYSIS_REPOSITORY_PORT } from '../../../src/modules/analysis/domain/ports/analysis.repository.port';
-import { BuildPromptForJobHandler } from '../../../src/modules/analysis/application/commands/build-prompt-for-job.handler';
-import { IngestAiResultHandler } from '../../../src/modules/analysis/application/commands/ingest-ai-result.handler';
-import { RESOURCE_GUARD_PORT } from '../../../src/modules/analysis/application/ports/resource-guard.port';
-import { AiInferencePort } from '../../../src/modules/analysis/application/ports/ai-inference.port';
+import { AiWorkerService } from '../../../src/modules/analysis/ai-worker.service';
+import {
+  extractJsonObject,
+  ANALYSIS_REPOSITORY_PORT,
+  RESOURCE_GUARD_PORT,
+  AiInferencePort,
+} from '../../../src/modules/analysis/analysis.types';
+import { AnalysisService } from '../../../src/modules/analysis/analysis.service';
 
 describe('B2.10 — AiWorkerService', () => {
   let worker: AiWorkerService;
@@ -84,8 +85,13 @@ describe('B2.10 — AiWorkerService', () => {
       providers: [
         AiWorkerService,
         { provide: ANALYSIS_REPOSITORY_PORT, useValue: repository },
-        { provide: BuildPromptForJobHandler, useValue: buildPrompt },
-        { provide: IngestAiResultHandler, useValue: ingestResult },
+        {
+          provide: AnalysisService,
+          useValue: {
+            buildPromptForJob: buildPrompt.execute,
+            ingestAiResult: ingestResult.execute,
+          },
+        },
         { provide: AiInferencePort, useValue: inference },
         { provide: ConfigService, useValue: config },
         { provide: RESOURCE_GUARD_PORT, useValue: guard },

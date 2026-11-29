@@ -1,16 +1,18 @@
 import { Reflector } from '@nestjs/core';
 import { AppController } from '../../../src/app.controller';
-import { AuthController } from '../../../src/modules/auth/presentation/controllers/auth.controller';
-import { UsersController } from '../../../src/modules/users/presentation/controllers/users.controller';
-import { WorkspacesController } from '../../../src/modules/workspaces/presentation/controllers/workspaces.controller';
-import { ProjectsController } from '../../../src/modules/projects/presentation/controllers/projects.controller';
-import { DatasetsController } from '../../../src/modules/datasets/presentation/controllers/datasets.controller';
+import { AuthController } from '../../../src/modules/auth/auth.controller';
+import { UsersController } from '../../../src/modules/users/users.controller';
+import { WorkspacesController } from '../../../src/modules/workspaces/workspaces.controller';
+import { ProjectsController } from '../../../src/modules/projects/projects.controller';
+import { DatasetsController } from '../../../src/modules/datasets/datasets.controller';
 import { DataViewController } from '../../../src/modules/data-view/data-view.controller';
-import { AnalysisController } from '../../../src/modules/analysis/presentation/controllers/analysis.controller';
-import { SummaryController } from '../../../src/modules/analysis/presentation/controllers/summary.controller';
-import { ReportController } from '../../../src/modules/analysis/presentation/controllers/report.controller';
-import { NotificationsController } from '../../../src/modules/notifications/notifications.controller';
-import { IssuesController } from '../../../src/modules/issues/presentation/controllers/issues.controller';
+import { AnalysisController } from '../../../src/modules/analysis/analysis.controller';
+import { SummaryController } from '../../../src/modules/analysis/summary.controller';
+import { ReportController } from '../../../src/modules/analysis/report.controller';
+import {
+  NotificationsController,
+} from '../../../src/modules/notifications/notifications.controller';
+import { IssuesController } from '../../../src/modules/issues/issues.controller';
 import { FeedbackController } from '../../../src/modules/feedback/feedback.controller';
 import { OverviewController } from '../../../src/modules/overview/overview.controller';
 import { IS_PUBLIC_KEY } from '../../../src/shared/interfaces/decorators/public.decorator';

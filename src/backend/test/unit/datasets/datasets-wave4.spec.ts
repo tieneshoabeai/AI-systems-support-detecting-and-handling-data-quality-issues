@@ -1,23 +1,24 @@
 import { Test, TestingModule } from '@nestjs/testing';
 import { Types } from 'mongoose';
 import { Readable } from 'stream';
-import { DATASET_REPOSITORY_PORT } from '../../../src/modules/datasets/domain/ports/dataset.repository.port';
+import {
+  DATASET_REPOSITORY_PORT,
+  RECORD_QUERY_PORT,
+  DATASET_REPOSITORY_PORT as DV_DATASET_PORT,
+  Dataset,
+} from '../../../src/modules/datasets/datasets.types';
 import { STORAGE_PORT } from '../../../src/shared/application/ports/storage.port';
 import { OUTBOX_PORT } from '../../../src/shared/application/ports/outbox.port';
 import { TRANSACTION_PORT } from '../../../src/shared/application/ports/transaction.port';
 import { fakeTransaction } from '../../helpers/transaction';
-import { SchemaInferenceService } from '../../../src/modules/datasets/application/services/schema-inference.service';
-import { DatasetFindingService } from '../../../src/modules/datasets/application/services/dataset-finding.service';
+import { SchemaInferenceService } from '../../../src/modules/datasets/schema-inference.service';
+import { DatasetFindingService } from '../../../src/modules/datasets/dataset-finding.service';
 import { ConfigService } from '@nestjs/config';
-import { RECORD_QUERY_PORT } from '../../../src/modules/datasets/domain/ports/record-query.port';
-import { DATASET_REPOSITORY_PORT as DV_DATASET_PORT } from '../../../src/modules/datasets/domain/ports/dataset.repository.port';
 import { PROJECT_ACCESS_PORT } from '../../../src/modules/projects';
 import { WORKSPACE_ACCESS_PORT } from '../../../src/modules/workspaces';
-import { Dataset } from '../../../src/modules/datasets/domain/entities/dataset.entity';
-import { toDatasetResponse } from '../../../src/modules/datasets/presentation/responses/dataset.response';
+import { toDatasetResponse } from '../../../src/modules/datasets/dataset.response';
 import { createHandlerProxy, type ProxyOf } from '../../helpers/handler-proxy';
-import { dataviewHandlers } from '../../helpers/module-handlers';
-import { datasetsHandlers } from '../../helpers/module-handlers';
+import { dataviewHandlers, datasetsHandlers } from '../../helpers/module-handlers';
 
 describe('Wave4 acceptance (CSV-only, props c0.., insert-only, cursor, no-leak)', () => {
   let service: ProxyOf<typeof datasetsHandlers>;
@@ -191,7 +192,7 @@ describe('Wave4 acceptance (CSV-only, props c0.., insert-only, cursor, no-leak)'
 
   it('S19/A13: dataset_record insert-only - repository chi co bulkInsertRecords, khong updateOne/deleteMany', async () => {
     const { DatasetRecordSchema } = await import(
-      '../../../src/modules/datasets/infrastructure/persistence/dataset-record.schema'
+      '../../../src/modules/datasets/dataset-record.schema'
     );
     const paths = Object.keys(DatasetRecordSchema.paths);
     expect(paths).toContain('props');
@@ -199,7 +200,7 @@ describe('Wave4 acceptance (CSV-only, props c0.., insert-only, cursor, no-leak)'
     expect(paths).not.toContain('version_number');
     expect(paths).not.toContain('data');
     const { DatasetsRepository } = await import(
-      '../../../src/modules/datasets/infrastructure/persistence/datasets.repository'
+      '../../../src/modules/datasets/datasets.repository'
     );
     const repoProto = Object.getOwnPropertyNames(DatasetsRepository.prototype);
     expect(repoProto).toContain('bulkInsertRecords');
