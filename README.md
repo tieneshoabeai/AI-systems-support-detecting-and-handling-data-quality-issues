@@ -481,4 +481,4 @@ pnpm test:benchmark   # Benchmark tổng
 
 ## 12. Giấy phép & Tác giả
 
-Dự án học phần, trường Đại học Bách Khoa Hồ Chí Minh (UTH) - Khoa Công nghệ Thông tin.
+Dự án học phần, trường Đại học Giao thông Vận tải TP.HCM (UTH) - Khoa Công nghệ Thông tin.
