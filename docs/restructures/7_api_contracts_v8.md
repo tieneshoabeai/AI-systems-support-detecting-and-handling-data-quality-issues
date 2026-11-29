@@ -905,12 +905,13 @@ Cột "Quyền" dùng ký hiệu từ ma trận Phần 6 v7 mục 3.5. `SELF` = 
 > - **Ngưỡng cảnh báo giữ nguyên** (quy ước dự án): DQ-01/DQ-03 `< 1%` thấp / `1–10%` trung bình / `> 10%` cao; DQ-02 `< 0,5%` / `0,5–5%` / `> 5%`; DQ-04 chỉ IQR 1,5× thấp / IQR 3× hoặc Modified Z > 3,5 trung bình / cả hai cao.
 > - **Giá trị trả về không đổi** (trừ `stdev` đã đúng chuẩn) ⇒ không phá vỏ hợp đồng.
 
-#### Nhóm DQ / ANALYSIS / AI — phân tích (5 route / 15 tính năng)
+#### Nhóm DQ / ANALYSIS / AI — phân tích (6 route / 15 tính năng)
 
 | # | Tính năng | Method | Path | Quyền |
 |---|---|---|---|---|
 | 57 | `ANALYSIS-02` Chạy phân tích | POST | `/projects/{projectId}/analysis` | PROJ-MEMBER+ |
 | 58 | `ANALYSIS-03` Kết quả phân tích (DQ-05 + tương quan + VIF + nhận xét AI) | GET | `/projects/{projectId}/analysis/result` | có quyền xem |
+| 58b | `ANALYSIS-04` Xem chi tiết ô lỗi (evidence samples, đã che PII) *(2026-11-29)* | GET | `/analyses/{analysisRunId}/evidence-samples` | có quyền xem |
 | 59 | `AI-01` Trạng thái job AI | GET | `/analysis/jobs/{jobId}` | có quyền xem |
 | 60 | `AI-01` Thử lại AI job *(v8.4 — không giới hạn số lần retry)* | POST | `/analysis/jobs/{jobId}/retry` | PROJ-MEMBER+ |
 | 61 | `AI-01` Gắn kết quả AI đã grounding *(v8, mới)* | POST | `/analysis/jobs/{jobId}/result` | PROJ-MEMBER+ (AI nội bộ) |

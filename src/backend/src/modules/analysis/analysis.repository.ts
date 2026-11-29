@@ -15,6 +15,8 @@ import type {
   AnalysisResultRecord,
   AnalysisRunRecord,
   CellEvidenceRecord,
+  CellEvidenceSampleRecord,
+  FindEvidenceSamplesParams,
   FewShotExampleRecord,
   ProjectSaveRecord,
   ReportJobRecord,
@@ -25,6 +27,7 @@ import {
   toAnalysisRunRecord,
   toAnalysisRunPersistence,
   toCellEvidenceRecord,
+  toCellEvidenceSampleRecord,
   toFewShotRecord,
   toProjectSaveRecord,
   toReportJobRecord,
@@ -210,6 +213,15 @@ export class AnalysisRepository implements AnalysisRepositoryPort {
     return doc ? toAiJobRecord(doc) : null;
   }
 
+  async findLatestJobByRun(runId: string): Promise<AiJobRecord | null> {
+    if (!isObjectIdHex(runId)) return null;
+    const doc = await this.jobModel
+      .findOne({ analysis_run_id: oid(runId), deleted_at: null })
+      .sort({ attempt: -1, created_at: -1 })
+      .exec();
+    return doc ? toAiJobRecord(doc) : null;
+  }
+
   async updateJobById(id: string, update: Record<string, unknown>): Promise<AiJobRecord | null> {
     if (!isObjectIdHex(id)) return null;
     const set = (update as Record<string, unknown>).$set && typeof (update as Record<string, unknown>).$set === 'object'
@@ -292,6 +304,22 @@ export class AnalysisRepository implements AnalysisRepositoryPort {
     if (!isObjectIdHex(runId)) return [];
     const docs = await this.evidenceModel.find({ analysis_run_id: oid(runId), deleted_at: null }).sort({ column: 1, row_index: 1 }).limit(limit).exec();
     return docs.map(toCellEvidenceRecord);
+  }
+
+  async findEvidenceSamples(params: FindEvidenceSamplesParams): Promise<CellEvidenceSampleRecord[]> {
+    if (!isObjectIdHex(params.runId) || (params.afterId && !isObjectIdHex(params.afterId))) return [];
+    const docs = await this.evidenceModel
+      .find({
+        analysis_run_id: oid(params.runId),
+        deleted_at: null,
+        ...(params.kind ? { kind: params.kind } : {}),
+        ...(params.column ? { column: params.column } : {}),
+        ...(params.afterId ? { _id: { $gt: oid(params.afterId) } } : {}),
+      })
+      .sort({ _id: 1 })
+      .limit(params.limit)
+      .exec();
+    return docs.map(toCellEvidenceSampleRecord);
   }
 
   // ---- Project save ----

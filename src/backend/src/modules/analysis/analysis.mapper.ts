@@ -13,6 +13,7 @@ import type {
   AnalysisResultRecord,
   AnalysisRunRecord,
   CellEvidenceRecord,
+  CellEvidenceSampleRecord,
   FewShotExampleRecord,
   ProjectSaveRecord,
   ReportJobRecord,
@@ -175,4 +176,8 @@ export function toCellEvidenceRecord(doc: ICellEvidence): CellEvidenceRecord {
     kind: doc.kind,
     valueMasked: doc.value_masked ?? null,
   };
+}
+
+export function toCellEvidenceSampleRecord(doc: ICellEvidence): CellEvidenceSampleRecord {
+  return { ...toCellEvidenceRecord(doc), id: oid(doc._id), kind: doc.kind };
 }

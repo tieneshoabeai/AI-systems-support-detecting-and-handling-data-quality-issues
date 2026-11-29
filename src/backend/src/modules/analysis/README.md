@@ -1,11 +1,11 @@
 # Module `analysis` — Phân Tích DQ + AI + Báo Cáo
 
-Trung tâm phân tích chất lượng dữ liệu: thuật toán DQ và thống kê nội bộ (không cần AI) + job AI `corr-v1` chạy nền + Tổng kết + báo cáo PDF. Mọi kết quả đều gắn `input_fingerprint` để phát hiện dữ liệu hoặc cấu hình đã đổi. Template: Simple, 43 tệp `.ts` (42 tệp mã nguồn + 1 tệp spec nội bộ).
+Trung tâm phân tích chất lượng dữ liệu: thuật toán DQ và thống kê nội bộ (không cần AI) + job AI `corr-v1` chạy nền + Tổng kết + báo cáo PDF. Mọi kết quả đều gắn `input_fingerprint` để phát hiện dữ liệu hoặc cấu hình đã đổi. Template: Simple, 44 tệp `.ts` (43 tệp mã nguồn + 1 tệp spec nội bộ).
 
 ## 1. Vị trí và vai trò
 
 - Đường dẫn: `src/backend/src/modules/analysis/`
-- Template: Simple (phẳng/service-based, 43 tệp `.ts`: 42 tệp mã nguồn + [`corr-vif-ai.spec.ts`](./corr-vif-ai.spec.ts), kèm thư mục font nhúng `assets/fonts/`).
+- Template: Simple (phẳng/service-based, 44 tệp `.ts`: 43 tệp mã nguồn + [`corr-vif-ai.spec.ts`](./corr-vif-ai.spec.ts), kèm thư mục font nhúng `assets/fonts/`).
 - Sở hữu: 7 collection (`analysisruns`, `analysisresults`, `aijobs`, `cellevidences`, `fewshotexamples`, `projectsaves`, `reportjobs`).
 - Cung cấp: `AnalysisRepository`, `ANALYSIS_REPOSITORY_PORT`, `RAG_FEW_SHOT_PORT`, `RagFewShotService` (qua `AnalysisModule`), cùng `AnalysisService`, `AnalysisReportService`, `AnalysisJobPolicyLoader`, `AnalysisRunPolicyLoader`, các hằng và hàm tiện ích tương quan / RAG few-shot (qua [`index.ts`](./index.ts)).
 - Phụ thuộc: `datasets` (`DatasetsModule`, `DATASET_REPOSITORY_PORT`, `RECORD_QUERY_PORT`), `projects` (`ProjectsModule`, `PROJECT_ACCESS_PORT`, `ProjectScopePolicyLoader`), `notifications` (`NotificationsModule`, `NOTIFICATION_REPOSITORY_PORT`, `dispatchNotificationViaPorts`), `users` (`UsersModule`, `USER_REPOSITORY_PORT` kiểm tra công tắc nhận thông báo), `realtime` (`REALTIME_PORT` từ `@Global() RealtimeModule`, đẩy `analysis.completed`, `analysis.failed`, `ai.job.status` và sự kiện thông báo), `audit` (`AUDIT_LOGGER_PORT` từ `@Global() AuditModule`, ghi `AI_JOB_RETRIED`, `AI_RESULT_INGESTED`, `REPORT_FILE_DOWNLOADED`), `shared` (`StorageModule` / `STORAGE_PORT`, `JwtAuthGuard`, `PoliciesGuard`, `ZodValidationPipe`, `DEFAULT_EMBEDDING_DIM` / `normalizeEmbeddingDim`, `chart-data.util`, `missing-tokens.util`, `resolveMongoSession`).
@@ -34,6 +34,7 @@ analysis/
 ├── analysis-result.schema.ts            # AnalysisResultSchema (dq_summary, correlationMatrix, vif, suspicions, charts)
 ├── ai-job.schema.ts                     # AiJobSchema (pending/running/succeeded/failed/skipped, attempt, lease)
 ├── few-shot-example.schema.ts           # FewShotExampleSchema (collection fewshotexamples, embedding, trust_score)
+├── evidence-sample.util.ts              # parseFindingId, toEvidenceSampleItem (che giá trị ô lỗi)
 ├── cell-evidence.schema.ts              # CellEvidenceSchema (missing/duplicate/invalid_type/outlier, value_masked)
 ├── project-save.schema.ts               # ProjectSaveSchema lưu bản chụp Tổng kết & cờ is_stale
 ├── report-job.schema.ts                 # ReportJobSchema lưu tiến trình sinh PDF, storage_key, lease_expires_at, attempt
@@ -99,14 +100,15 @@ Các service khác trong module:
 | `getReportFileMeta(projectId, reportId)` | Kiểm tra trạng thái `ReportJob` thuộc dự án; trả tiến độ/lỗi hoặc metadata tải về khi đã `succeeded`. |
 | `downloadReportFile(projectId, reportId)` | Xác nhận `ReportJob` đã `succeeded` và mở stream tải tệp PDF từ `STORAGE_PORT`. |
 
-## 5. Route đầy đủ (9 route, 3 controller `@Controller()` bare)
+## 5. Route đầy đủ (10 route, 3 controller `@Controller()` bare)
 
 Hệ thống tách 3 controller: [`analysis.controller.ts`](./analysis.controller.ts) (5 route), [`summary.controller.ts`](./summary.controller.ts) (2 route), [`report.controller.ts`](./report.controller.ts) (2 route).
 
 | Phương thức | Đường dẫn đầy đủ | Bảo vệ | Mô tả |
 |---|---|---|---|
 | POST | `/api/v1/projects/:projectId/analysis` | JWT + `ProjectScopePolicyLoader` (`Execute`) | Chạy phân tích hệ thống đồng bộ + tạo `AiJob` `corr-v1` (201, ANALYSIS-02). |
-| GET | `/api/v1/projects/:projectId/analysis/result` | JWT + `ProjectScopePolicyLoader` (`Read`) | Xem kết quả DQ + tương quan + VIF + nhận xét AI, không trả `suspicions` thô (ANALYSIS-03). |
+| GET | `/api/v1/projects/:projectId/analysis/result` | JWT + `ProjectScopePolicyLoader` (`Read`) | Xem kết quả DQ + tương quan + VIF + nhận xét AI, kèm `jobId`/`pollUrl` của job AI mới nhất, không trả `suspicions` thô (ANALYSIS-03). |
+| GET | `/api/v1/analyses/:analysisRunId/evidence-samples` | JWT + `AnalysisRunPolicyLoader` (`Read`) | Xem từng ô lỗi của một lần phân tích, lọc theo `findingId`/`kind`/`column`, phân trang con trỏ (`limit` 1–100); giá trị luôn đã che (ANALYSIS-04). |
 | GET | `/api/v1/analysis/jobs/:jobId` | JWT + `AnalysisJobPolicyLoader` (`Read`) | Xem trạng thái AI job `corr-v1` (AI-01). |
 | POST | `/api/v1/analysis/jobs/:jobId/retry` | JWT + `AnalysisJobPolicyLoader` (`Execute`) | Thử lại AI job, tạo job mới và đánh job cũ `skipped` (202, ghi audit `AI_JOB_RETRIED`). |
 | POST | `/api/v1/analysis/jobs/:jobId/result` | JWT + `AnalysisJobPolicyLoader` + `can(Manage, 'all')` | Nạp kết quả AI thủ công đã grounding: chỉ SYS-ADMIN, trả `404` khi `NODE_ENV=production`, ghi audit `AI_RESULT_INGESTED` (worker gọi thẳng `AnalysisService.ingestAiResult`). |

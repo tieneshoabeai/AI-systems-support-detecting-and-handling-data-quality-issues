@@ -241,6 +241,22 @@ export interface CellEvidenceRecord {
   valueMasked?: string | null;
 }
 
+export type CellEvidenceSampleKind = 'missing' | 'duplicate' | 'invalid_type' | 'outlier';
+
+export interface CellEvidenceSampleRecord extends CellEvidenceRecord {
+  id: string;
+  kind: CellEvidenceSampleKind;
+}
+
+export interface FindEvidenceSamplesParams {
+  runId: string;
+  kind?: CellEvidenceSampleKind;
+  column?: string;
+  /** Con trỏ: chỉ lấy bằng chứng có `_id` lớn hơn. */
+  afterId?: string;
+  limit: number;
+}
+
 export interface AnalysisRepositoryPort {
   create(data: Partial<AnalysisRunRecord> & Record<string, unknown> & { projectId: string; workspaceId: string; datasetId: string }): Promise<AnalysisRunRecord>;
   findById(id: string): Promise<AnalysisRunRecord | null>;
@@ -253,6 +269,7 @@ export interface AnalysisRepositoryPort {
   markResultsStale(projectId: string, keepRunId: string, reason: string): Promise<unknown>;
   createJob(doc: Partial<AiJobRecord> & Record<string, unknown>): Promise<AiJobRecord>;
   findJobById(id: string): Promise<AiJobRecord | null>;
+  findLatestJobByRun(runId: string): Promise<AiJobRecord | null>;
   updateJobById(id: string, update: Record<string, unknown>): Promise<AiJobRecord | null>;
   claimPendingJob(leaseMs?: number): Promise<AiJobRecord | null>;
   skipStaleJobs(leaseMs?: number): Promise<unknown>;
@@ -260,6 +277,7 @@ export interface AnalysisRepositoryPort {
   insertEvidences(docs: Partial<CellEvidenceRecord>[]): Promise<number>;
   countEvidencesByRun(runId: string): Promise<number>;
   findEvidencesByRun(runId: string, limit?: number): Promise<CellEvidenceRecord[]>;
+  findEvidenceSamples(params: FindEvidenceSamplesParams): Promise<CellEvidenceSampleRecord[]>;
   createSave(doc: Partial<ProjectSaveRecord> & Record<string, unknown> & { projectId: string }): Promise<ProjectSaveRecord>;
   findLatestSaveByProject(projectId: string): Promise<ProjectSaveRecord | null>;
   /** Tìm đúng bản Tổng kết theo id (worker PDF phải dùng bản đã yêu cầu). */
