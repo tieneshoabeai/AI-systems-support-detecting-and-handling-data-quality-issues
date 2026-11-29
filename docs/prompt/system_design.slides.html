@@ -246,7 +246,7 @@ body.show-notes .notes{display:block;position:absolute;left:80px;right:80px;bott
     <div class="tip r" style="--d:2"><span class="st ok">✓</span><div class="n">02</div><h3>HTTP method</h3><p>GET · POST · PATCH · PUT · DELETE</p></div>
     <div class="tip pa r" style="--d:3"><span class="st pa">~</span><div class="n">03</div><h3>Idempotency</h3><p>Có PUT snapshot, fingerprint. Chưa có <code>Idempotency-Key</code></p></div>
     <div class="tip r" style="--d:3"><span class="st ok">✓</span><div class="n">04</div><h3>Status code</h3><p>200 · 201 · 202 · 204, lỗi gom một filter</p></div>
-    <div class="tip r" style="--d:4"><span class="st ok">✓</span><div class="n">05</div><h3>Versioning</h3><p><code>/api/v1</code> — main.ts:96</p></div>
+    <div class="tip r" style="--d:4"><span class="st ok">✓</span><div class="n">05</div><h3>Versioning</h3><p><code>/api/v1</code> — main.ts:103</p></div>
     <div class="tip pa r" style="--d:4"><span class="st pa">~</span><div class="n">06</div><h3>Semantic paths</h3><p><code>analysis/jobs</code> vs <code>analyses/:id</code> chưa thống nhất</p></div>
     <div class="tip no r" style="--d:5"><span class="st no">✕</span><div class="n">07</div><h3>Batch processing</h3><p>Chưa có endpoint <code>/bulk</code></p></div>
     <div class="tip r" style="--d:5"><span class="st ok">✓</span><div class="n">08</div><h3>Query language</h3><p>Cursor (keyset) + lọc, sắp xếp</p></div>
@@ -302,8 +302,8 @@ body.show-notes .notes{display:block;position:absolute;left:80px;right:80px;bott
   </div>
   <div class="g2">
     <div class="card r" style="--d:3"><div class="srcard"><div class="ic">⬡</div><div>
-      <h3>Hexagonal Architecture</h3>
-      <p class="muted" style="font-size:15px">Lõi ứng dụng chỉ nói chuyện qua <b>port</b>; công nghệ cụ thể là <b>adapter</b>.<br>→ Tính toán là hàm thuần trong <code>domain/</code>, AI gọi qua <code>AiInferencePort</code>.</p>
+      <h3>Ports &amp; Adapters (Hexagonal)</h3>
+      <p class="muted" style="font-size:15px">Lõi ứng dụng chỉ nói chuyện qua <b>port</b>; công nghệ cụ thể là <b>adapter</b>.<br>→ Tính toán là hàm thuần trong <code>*.util.ts</code>, AI gọi qua <code>AiInferencePort</code>.</p>
       <a class="lnk" href="https://alistair.cockburn.us/hexagonal-architecture/">Alistair Cockburn</a></div></div></div>
     <div class="card r" style="--d:4"><div class="srcard"><div class="ic i">RAG</div><div>
       <h3>Retrieval-Augmented Generation</h3>
@@ -327,9 +327,9 @@ body.show-notes .notes{display:block;position:absolute;left:80px;right:80px;bott
     <div class="stp r" style="--d:9"><div class="dot">8</div><h3>Lưu &amp; giao việc</h3><p>đánh dấu kết quả cũ <code>stale</code>, tạo AI job</p></div>
   </div>
   <div class="card r" style="--d:10;margin-top:44px;display:flex;gap:16px;align-items:center;background:var(--teal-l);border-color:#B9DED8">
-    <span style="font-size:26px">◆</span><p style="font-size:15.5px">Bước <b>4–6</b> là <b>hàm thuần</b> trong <code>analysis/domain/</code> — không đụng DB, test độc lập được.</p>
+    <span style="font-size:26px">◆</span><p style="font-size:15.5px">Bước <b>4–6</b> là <b>hàm thuần</b> trong <code>analysis/*.util.ts</code> — không đụng DB, test độc lập được.</p>
   </div>
-  <div class="src">analysis.service.ts:81–510</div>
+  <div class="src">analysis.service.ts:121–866</div>
 </section>
 
 <!-- 12 PIPELINE ASYNC -->
@@ -361,7 +361,7 @@ body.show-notes .notes{display:block;position:absolute;left:80px;right:80px;bott
       <p class="muted" style="font-size:13px">Retry tối đa 2 lần · hết lease → <code>skipped</code></p>
     </div>
   </div>
-  <div class="src">ai-worker.service.ts · analysis.repository.ts:220 · ai-grounding.util.ts</div>
+  <div class="src">ai-worker.service.ts · analysis.repository.ts:222 · ai-grounding.util.ts</div>
   <div class="notes">Nếu thầy hỏi vì sao chưa dùng Kafka: tài liệu đặt Kafka là đích; bản hiện tại poll MongoDB để chạy được trước, trạng thái job giữ nguyên nên chuyển sau không ảnh hưởng API.</div>
 </section>
 
@@ -383,14 +383,14 @@ body.show-notes .notes{display:block;position:absolute;left:80px;right:80px;bott
       <h3>Monolith First — Martin Fowler</h3>
       <p class="muted" style="font-size:15px">Bắt đầu bằng một khối; hiểu rõ nghiệp vụ rồi mới tách dịch vụ.</p>
       <a class="lnk" href="https://martinfowler.com/bliki/MonolithFirst.html">martinfowler.com</a></div></div>
-      <div class="box tl" style="margin-top:16px">→ Modular Monolith: 12 module, mỗi module chia <code>domain · application · infrastructure</code></div></div>
+      <div class="box tl" style="margin-top:16px">→ Modular Monolith: 13 module, mỗi module là <b>một khối phẳng</b>: <code>controller · service · repository</code></div></div>
     <div class="card r" style="--d:3"><div class="srcard"><div class="ic c">⇄</div><div>
       <h3>Transactional Outbox</h3>
       <p class="muted" style="font-size:15px">Ghi sự kiện cùng lúc với dữ liệu nghiệp vụ; relay đọc rồi publish lên broker.</p>
       <a class="lnk" href="https://microservices.io/patterns/data/transactional-outbox.html">microservices.io</a></div></div>
       <div class="box tl" style="margin-top:16px">→ Upload CSV ghi <code>DATASET_INGESTED</code> vào outbox, <code>OutboxRelayService</code> đẩy sang Kafka</div></div>
   </div>
-  <div class="src">datasets.service.ts:320 · shared/application/outbox/</div>
+  <div class="src">datasets.service.ts:533 · shared/infrastructure/outbox/</div>
 </section>
 
 <!-- 15 BUSINESS JOURNEY -->
@@ -427,7 +427,7 @@ body.show-notes .notes{display:block;position:absolute;left:80px;right:80px;bott
   <div class="hstack r" style="--d:9;justify-content:center;margin-top:16px;gap:12px">
     <span class="pill">Outbox → Kafka</span><span class="pill i">Socket.IO → client</span><span class="pill g">Interceptor / Filter → khuôn response</span>
   </div>
-  <div class="src">main.ts · app.module.ts · analysis.controller.ts:16</div>
+  <div class="src">main.ts · app.module.ts · analysis.controller.ts:52</div>
 </section>
 
 <!-- 17 DIVIDER AUTH -->
@@ -473,7 +473,7 @@ body.show-notes .notes{display:block;position:absolute;left:80px;right:80px;bott
       <li class="alert"><b>!</b>Token đã bị thu hồi mà vẫn gửi lên → <b>thu hồi toàn bộ phiên</b> của user</li></ul>
       <div class="hstack" style="margin-top:18px;flex-wrap:wrap"><span class="pill c">OTP 10 phút · tối đa 3 lần sai</span><span class="pill c">@Throttle 5–10 lần/giờ</span></div></div>
   </div>
-  <div class="src">auth.service.ts:64–127, 159–196 · auth-policy.vo.ts</div>
+  <div class="src">auth.service.ts:337–375, 382–452 · auth.types.ts</div>
   <div class="notes">Hai dấu chấm than đỏ chính là chỗ khớp OWASP (lỗi chung chung) và RFC 9700 (phát hiện dùng lại token).</div>
 </section>
 
@@ -481,7 +481,7 @@ body.show-notes .notes{display:block;position:absolute;left:80px;right:80px;bott
 <section class="slide divider" data-sec="05 • Module Analysis">
   <div class="eyebrow r">Phần 05</div>
   <h1 class="r" style="--d:1">Module Analysis</h1>
-  <p class="lead r" style="--d:2">11 endpoint: cấu hình, chạy, kết quả, AI job, tổng kết, báo cáo PDF. Dùng lại kiến thức Phần 02: Hexagonal + RAG.</p>
+  <p class="lead r" style="--d:2">11 endpoint: cấu hình, chạy, kết quả, AI job, tổng kết, báo cáo PDF. Dùng lại kiến thức Phần 02: Ports &amp; Adapters + RAG.</p>
   <div class="num">05</div>
 </section>
 
@@ -492,9 +492,9 @@ body.show-notes .notes{display:block;position:absolute;left:80px;right:80px;bott
   <h2 class="r" style="--d:1">Ba tầng, ba vòng đời</h2>
   <div class="row" style="gap:36px">
     <div class="col vstack r" style="--d:2;gap:10px">
-      <div class="box dark">infrastructure<small>3 controller · schema MongoDB · LocalInferenceAdapter</small></div>
-      <div class="box">application<small>AnalysisService · AiWorkerService · RagFewShotService · Report</small></div>
-      <div class="box tl">domain<small>dq · stats · correlation · vif · pii-mask · ai-grounding — hàm thuần</small></div>
+      <div class="box dark">cổng vào + hạ tầng<small>3 controller · schema MongoDB · LocalInferenceAdapter</small></div>
+      <div class="box">*.service.ts<small>AnalysisService · AiWorkerService · RagFewShotService · Report</small></div>
+      <div class="box tl">*.util.ts<small>dq · stats · correlation · vif · pii-mask · ai-grounding — hàm thuần</small></div>
     </div>
     <div class="col vstack r" style="--d:3;gap:18px">
       <div><h3 style="font-size:14px" class="muted">analysis_run · report_job</h3><div class="sm"><span class="state">pending</span><span class="ar">→</span><span class="state">running</span><span class="ar">→</span><span class="state ok">succeeded</span><span class="state bad">failed</span></div></div>
@@ -525,7 +525,7 @@ body.show-notes .notes{display:block;position:absolute;left:80px;right:80px;bott
   <div class="g2 r" style="--d:1;margin-top:26px;gap:12px 40px">
     <p style="font-size:15px"><b>API</b> · <a href="https://bytebytego.com/guides/guides/8-tips-for-efficient-api-design/">ByteByteGo — 8 Tips for Efficient API Design</a></p>
     <p style="font-size:15px"><b>API</b> · <a href="https://www.rfc-editor.org/rfc/rfc9110.html">IETF — RFC 9110 HTTP Semantics</a></p>
-    <p style="font-size:15px"><b>Pipeline</b> · <a href="https://alistair.cockburn.us/hexagonal-architecture/">A. Cockburn — Hexagonal Architecture</a></p>
+    <p style="font-size:15px"><b>Pipeline</b> · <a href="https://alistair.cockburn.us/hexagonal-architecture/">A. Cockburn — Hexagonal Architecture (Ports &amp; Adapters)</a></p>
     <p style="font-size:15px"><b>Pipeline</b> · <a href="https://arxiv.org/abs/2005.11401">P. Lewis et al. (2020) — RAG</a></p>
     <p style="font-size:15px"><b>Quy trình</b> · <a href="https://martinfowler.com/bliki/MonolithFirst.html">M. Fowler — MonolithFirst</a></p>
     <p style="font-size:15px"><b>Quy trình</b> · <a href="https://microservices.io/patterns/data/transactional-outbox.html">C. Richardson — Transactional Outbox</a></p>

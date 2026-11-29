@@ -153,9 +153,9 @@ Khi người dùng bấm "Phân tích", hệ thống gọi `POST /projects/:proj
 
 Pipeline phải đáp ứng bốn yêu cầu: **AI lỗi không chặn kết quả**, có **bằng chứng tới từng ô**, trạng thái **theo dõi được**, và **che thông tin cá nhân** trước khi đưa vào AI.
 
-👉 Thẻ Hexagonal.
+👉 Thẻ Ports & Adapters.
 
-Kiến thức thứ nhất là **Hexagonal Architecture** của Alistair Cockburn. Ý chính: lõi ứng dụng chỉ giao tiếp ra ngoài qua **port**, còn mỗi công nghệ cụ thể là một **adapter**. Áp vào hệ thống: phần tính toán là các **hàm thuần** trong thư mục `domain`, không phụ thuộc database. AI được gọi qua `AiInferencePort`; hôm nay adapter gọi vLLM hoặc Ollama, mai đổi engine thì chỉ cần thay adapter.
+Kiến thức thứ nhất là **Ports & Adapters (Hexagonal)** của Alistair Cockburn. Ý chính: lõi ứng dụng chỉ giao tiếp ra ngoài qua **port**, còn mỗi công nghệ cụ thể là một **adapter**. Áp vào hệ thống: phần tính toán là các **hàm thuần** trong file `*.util.ts`, không phụ thuộc database. AI được gọi qua `AiInferencePort`; hôm nay adapter gọi vLLM hoặc Ollama, mai đổi engine thì chỉ cần thay adapter.
 
 👉 Thẻ RAG.
 
@@ -227,7 +227,7 @@ Yêu cầu ở đây là nhiều module phải phối hợp nhưng vẫn tách b
 
 👉 Thẻ trái.
 
-Kiến thức thứ nhất là bài **Monolith First** của Martin Fowler: nên bắt đầu bằng một khối thống nhất, khi hiểu rõ nghiệp vụ rồi mới tách thành dịch vụ riêng. Nhóm theo hướng **Modular Monolith**: một ứng dụng chứa 12 module, mỗi module chia ba tầng `domain`, `application`, `infrastructure`. Như vậy vẫn triển khai đơn giản, mà ranh giới module đã rõ để tách sau nếu cần.
+Kiến thức thứ nhất là bài **Monolith First** của Martin Fowler: nên bắt đầu bằng một khối thống nhất, khi hiểu rõ nghiệp vụ rồi mới tách thành dịch vụ riêng. Nhóm theo hướng **Modular Monolith**: một ứng dụng chứa 13 module, mỗi module là một khối phẳng gồm controller, service, repository. Như vậy vẫn triển khai đơn giản, mà ranh giới module đã rõ để tách sau nếu cần.
 
 👉 Thẻ phải.
 
@@ -331,7 +331,7 @@ Thêm hai lớp bảo vệ:
 
 ## Slide 20 — Mở phần 05: Analysis · ⏱ 0:20
 
-Module Analysis có 11 endpoint: cấu hình, chạy, kết quả, AI job, tổng kết và báo cáo PDF. Kiến thức áp dụng là Hexagonal và RAG như ở phần 02, nên em không nhắc lại mà đi thẳng vào thiết kế.
+Module Analysis có 11 endpoint: cấu hình, chạy, kết quả, AI job, tổng kết và báo cáo PDF. Kiến thức áp dụng là Ports & Adapters và RAG như ở phần 02, nên em không nhắc lại mà đi thẳng vào thiết kế.
 
 ---
 
@@ -339,12 +339,12 @@ Module Analysis có 11 endpoint: cấu hình, chạy, kết quả, AI job, tổn
 
 👉 Cột trái, từ dưới lên.
 
-Module chia ba tầng:
-- **domain** ở đáy: các hàm thuần cho DQ, thống kê, tương quan, VIF, che PII, grounding. Tầng này không biết tới database hay HTTP.
-- **application** ở giữa: các service điều phối như `AnalysisService` cho pipeline, `AiWorkerService` cho job AI, `RagFewShotService` cho ví dụ mẫu.
-- **infrastructure** ở trên: controller, schema MongoDB, và adapter gọi model AI.
+Module để phẳng, vai trò nhận ra bằng hậu tố tên file:
+- **`*.util.ts`** ở đáy: các hàm thuần cho DQ, thống kê, tương quan, VIF, che PII, grounding. Nhóm này không biết tới database hay HTTP.
+- **`*.service.ts`** ở giữa: các service điều phối như `AnalysisService` cho pipeline, `AiWorkerService` cho job AI, `RagFewShotService` cho ví dụ mẫu.
+- **Cổng vào và hạ tầng** ở trên: controller, schema MongoDB, và adapter gọi model AI.
 
-Phụ thuộc chỉ đi **từ ngoài vào trong**, nên tầng domain không bị ảnh hưởng khi đổi database hay đổi model.
+Phụ thuộc chỉ đi **từ ngoài vào trong**, service gọi qua port, nên các hàm thuần không bị ảnh hưởng khi đổi database hay đổi model.
 
 👉 Cột phải, các vòng đời.
 
@@ -427,7 +427,7 @@ Nhóm ưu tiên cho luồng AI chạy được trước bằng cách poll MongoD
 ### Nhóm Kiến trúc
 
 **H12. Vì sao không làm microservices?**
-Theo Fowler, tách dịch vụ quá sớm khi chưa hiểu rõ nghiệp vụ thì ranh giới dễ sai và tốn chi phí vận hành. Đồ án là nhóm nhỏ, chạy trên một máy, nên Modular Monolith hợp lý hơn. Mỗi module đã tách ba tầng và giao tiếp qua port, nên nếu cần thì tách module ra thành dịch vụ riêng được.
+Theo Fowler, tách dịch vụ quá sớm khi chưa hiểu rõ nghiệp vụ thì ranh giới dễ sai và tốn chi phí vận hành. Đồ án là nhóm nhỏ, chạy trên một máy, nên Modular Monolith hợp lý hơn. Mỗi module chỉ lộ `index.ts` và giao tiếp qua port, nên nếu cần thì tách module ra thành dịch vụ riêng được.
 
 **H13. Outbox có bảo đảm sự kiện chỉ xử lý đúng một lần không?**
 Outbox bảo đảm sự kiện **không bị mất**, nhưng có thể được gửi **nhiều hơn một lần** (at-least-once). Vì vậy phía nhận có thêm **inbox** để chống xử lý trùng: mỗi consumer ghi lại `event_id` đã xử lý (`inbox.service.ts`).

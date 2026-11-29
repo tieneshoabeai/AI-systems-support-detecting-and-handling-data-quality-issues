@@ -68,7 +68,7 @@ ul.dash li:before{content:"–";position:absolute;left:0;color:var(--clay);font-
 .cstats div{border-left:4px solid var(--clay);padding:4px 0 4px 14px}
 .cstats b{display:block;font-size:34px;line-height:1.1;color:var(--ink)}
 .cstats span{font-size:12.5px;color:var(--muted);line-height:1.35}
-.agenda{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-top:26px}
+.agenda{display:grid;grid-template-columns:repeat(6,1fr);gap:12px;margin-top:26px}
 .agenda .g{padding:14px 14px 12px;border-top:4px solid var(--ink);background:rgba(255,252,245,.7);border-radius:0 0 10px 10px}
 .agenda .g h4{margin:0 0 8px;font-size:14px;color:var(--ink)}
 .agenda .g h4 span{color:var(--clay);font-family:var(--mono);margin-right:6px}
@@ -126,8 +126,7 @@ svg.wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .mgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:18px 12px;margin-top:14px}
 .mtile{position:relative;border-radius:10px;padding:14px 6px 18px;font-weight:700;font-size:13.5px;text-align:center}
 .mtile small{display:block;font-weight:500;font-size:10.5px;opacity:.78;margin-top:2px}
-.mtile.hex{background:var(--ink);color:#fff}
-.mtile.simple{background:var(--card);border:1.5px dashed var(--ink);color:var(--ink)}
+.mtile.flat{background:var(--ink);color:#fff}
 .mtile .door{position:absolute;left:50%;bottom:-8px;transform:translateX(-50%);font-family:var(--mono);font-size:9.5px;background:var(--clay);color:#fff;padding:1px 6px;border-radius:5px;font-weight:600}
 .layer{display:grid;grid-template-columns:138px 1fr;border-radius:10px;overflow:hidden;border:1.5px solid var(--line);background:var(--card)}
 .layer .nm{padding:8px 10px;color:#fff;font-weight:800;font-size:13px;display:flex;flex-direction:column;justify-content:center}
@@ -143,7 +142,7 @@ svg.wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .tree details[open] summary .car{transform:rotate(90deg);display:inline-block}
 .tree .mname{font-weight:600;min-width:118px;color:var(--ink)}
 .tree .t{font-size:9.5px;padding:1px 6px;border-radius:4px;font-weight:700}
-.tree .t.h{background:var(--ink);color:#fff}.tree .t.s{border:1px dashed var(--ink);color:var(--ink)}
+.tree .t.f{background:var(--ink);color:#fff;min-width:44px;text-align:center}
 .tree .fn{font-family:'Be Vietnam Pro';font-size:12px;color:var(--muted);flex:1}
 .tree .rc{font-size:11px;color:var(--clay);font-weight:600}
 .tree .sub{padding-left:28px;color:#45475A;border-left:1.5px dashed var(--line);margin-left:9px}
@@ -287,7 +286,14 @@ svg.wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .tr .badge{margin-left:auto;font-size:9.5px;font-family:'Be Vietnam Pro';font-weight:700;color:var(--clay)}
 .tr.cur .badge{color:#fff}
 .codepane{display:flex;flex-direction:column;gap:8px;height:100%}
-.codepane .file{font-family:var(--mono);font-size:11px;color:var(--clay);font-weight:600}
+.codepane .file{font-family:var(--mono);font-size:11px;color:var(--clay);font-weight:600;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
+.codepane .open{padding:1px 7px;border-radius:6px;background:var(--clay);color:#fff;text-decoration:none;font-size:10.5px;margin-right:4px}
+.codepane .open:hover{background:var(--ink)}
+.codepane .fn{color:var(--ink);margin-left:6px;white-space:nowrap}
+#pOpen{display:flex;flex-wrap:wrap;align-items:center;gap:3px;width:100%}
+#pOpen:empty{display:none}
+#pOpen .grp{display:inline-flex;gap:3px;white-space:nowrap}
+.codepane .open{white-space:nowrap}
 .codepane pre{margin:0;background:#1C2540;color:#E8E1CF;border-radius:10px;padding:11px 13px;font-family:var(--mono);font-size:11.6px;line-height:1.55;white-space:pre-wrap;flex:1;overflow:auto}
 .codepane pre .kw{color:#F2A27E}.codepane pre .cm{color:#8E95A8}
 .codepane .expl{font-size:13.5px;line-height:1.5;padding:10px 13px}
@@ -344,6 +350,10 @@ svg.wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 .pc ul.dash{flex:1;display:flex;flex-direction:column;justify-content:space-around}
 .pc ul.dash li{font-size:16.5px;padding-left:20px}
 .pc ul.dash li small{display:block;font-size:12.5px;color:var(--muted)}
+.s15>*{min-width:0}.codepane{min-width:0}#pCode{overflow-wrap:anywhere}
+pre.fx{margin:0;font-size:11.2px;line-height:1.5;padding:10px 12px;overflow-wrap:anywhere}
+.seq code{background:#3D4A6E;color:#F2B48A}
+.fe .seq .s{min-height:128px}.fe pre.fx{font-size:13px}.fe .card,.fe .layer .tx{font-size:14.5px!important}.fe .card li{margin:5px 0}.fe .tbl{font-size:14.5px!important}.fe .tbl td{padding:9px 8px}.fe .layer{min-height:66px}.fe .kpi .d{font-size:13px}.fe .card .h5{margin-bottom:10px}.fe .concl div{font-size:14px}
 </style>
 </head>
 <body>
@@ -352,7 +362,7 @@ svg.wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 
 <!-- ========== 1 · BÌA ========== -->
 <section class="slide cover" data-notes="Giới thiệu đề tài. Bài trình bày đi theo 5 phần: bài toán, thiết kế hệ thống, API và dữ liệu, kỹ thuật, và đánh giá. Có thể bấm vào từng mục để nhảy tới slide.">
-  <div class="kicker">Đồ án · Backend + AI</div>
+  <div class="kicker">Đồ án · Backend + AI + Frontend</div>
   <h1>AI hỗ trợ <em>phát hiện</em> và <em>xử lý</em> vấn đề chất lượng dữ liệu</h1>
   <div style="font-size:18px;color:var(--muted);max-width:900px;line-height:1.5">Hệ thống giúp <b>Data Analyst</b> đưa một dataset CSV vào, biết <b>lỗi nằm ở đâu, nặng tới mức nào</b>, nhận <b>giải thích từ AI chạy cục bộ</b> và xuất <b>báo cáo</b> để quyết định cách xử lý.</div>
   <div class="agenda" id="agenda"></div>
@@ -360,7 +370,7 @@ svg.wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
     <div><b>13</b><span>module nghiệp vụ<br>Modular Monolith</span></div>
     <div><b>84</b><span>API HTTP<br>REST · prefix /api/v1</span></div>
     <div><b>20</b><span>collection MongoDB<br>+ file trên Cloudflare R2</span></div>
-    <div><b>1 362</b><span>ca test tự động đạt<br>unit · integration · e2e</span></div>
+    <div><b>1 578</b><span>ca test tự động đạt<br>backend · unit · integration · e2e</span></div>
     <div><b>5</b><span>model AI cục bộ<br>đang so sánh (Ollama)</span></div>
   </div>
   <div class="foot"><span>Nhóm: 08 · GVHD: TS. Trần Thế Vinh · 26/11/2026</span><span class="pg"></span></div>
@@ -428,7 +438,7 @@ svg.wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
   <div class="kicker">02 · Yêu cầu chức năng</div>
   <h1><em>21</em> chức năng, <em>6</em> nhóm — lõi là <em>phân tích</em> và <em>AI học từ phản hồi</em></h1>
   <div class="body"><div class="frgrid" id="frgrid"></div></div>
-  <div class="foot"><span>Nguồn: be-facts.md §16.1 (FR rút từ code: controller + handler)</span><span class="pg"></span></div>
+  <div class="foot"><span>Nguồn: be-facts.md §16.1 (FR rút từ code: controller + service)</span><span class="pg"></span></div>
 </section>
 
 <!-- ========== 4 · PHI CHỨC NĂNG ========== -->
@@ -496,15 +506,15 @@ svg.wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
 </section>
 
 <!-- ========== 7 · KIẾN TRÚC ========== -->
-<section class="slide" data-notes="Vòng ngoài là Modular Monolith: một lần deploy, 13 module chỉ nói chuyện qua index.ts. Bên trong, module nào thoả 1 trong 4 tiêu chí thì dùng Hexagonal 4 tầng, còn lại để phẳng. Bên phải là vai trò từng tầng và các quy ước được ESLint và test kiến trúc kiểm tự động.">
+<section class="slide" data-notes="Vòng ngoài là Modular Monolith: một lần deploy, 13 module chỉ nói chuyện qua index.ts. Bên trong, cả 13 module đều phẳng: mọi file nằm ngay ở gốc module, tầng được nhận ra bằng hậu tố tên file. Service chỉ gọi port, adapter cài đặt port. Bên phải là vai trò từng loại file và các quy ước được ESLint và test kiến trúc kiểm tự động. Trước đây 7 module chia 4 tầng thư mục; quyết định đổi sang phẳng ghi ở ADR-0003.">
   <div class="kicker">06 · Kiến trúc</div>
-  <h1><em>Modular Monolith</em> bên ngoài · <em>Hexagonal</em> hoặc <em>Simple</em> bên trong</h1>
+  <h1><em>Modular Monolith</em> bên ngoài · mỗi module là <em>một khối phẳng</em></h1>
   <div class="body">
     <div style="display:grid;grid-template-columns:560px 1fr;gap:16px;height:100%">
       <div class="mono-box">
         <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:15px">Modular Monolith — 1 lần deploy</b><span style="font-size:12px;color:var(--muted)">giao tiếp chỉ qua <code>index.ts</code></span></div>
         <div class="mgrid" id="mgrid"></div>
-        <div style="font-size:12px;margin-top:14px;line-height:1.5"><span class="tag" style="background:var(--ink);color:#fff">HEX · 7</span> có ≥1 trong 4 tiêu chí: <b>invariant</b> nghiệp vụ · <b>transaction</b> · <b>RBAC 3 tầng</b> · <b>tích hợp ngoài</b> dễ lỗi (AI, S3, SMTP)<br><span class="tag" style="border:1px dashed var(--ink);color:var(--ink)">SIMPLE · 6</span> CRUD / đọc số liệu đơn giản → file phẳng, ít nghi thức</div>
+        <div style="font-size:12px;margin-top:14px;line-height:1.5"><span class="tag" style="background:var(--ink);color:#fff">PHẲNG · 13</span> mọi file nằm ngay ở gốc module, tầng nhận ra bằng <b>hậu tố tên file</b><br>Vẫn giữ <b>port</b> (Symbol token), <b>transaction</b>, <b>outbox</b>; mỗi use case là <b>một method của service</b></div>
         <div style="margin-top:auto;display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px">
           <div class="card" style="padding:7px 10px"><b class="mono" style="font-size:12px">main.ts</b> HTTP API</div>
           <div class="card" style="padding:7px 10px"><b class="mono" style="font-size:12px">worker.ts</b> AI job · PDF job</div>
@@ -512,40 +522,40 @@ svg.wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
         <div style="margin-top:8px;border-radius:10px;background:#E9DAB2;padding:8px 12px;font-size:12px"><b>shared/</b> — lỗi miền · phân trang keyset · guard/CASL · storage (dùng chung, <b>không</b> import ngược vào modules)</div>
       </div>
       <div class="col" style="gap:7px">
-        <div class="h5" style="margin:0">4 tầng trong module Hexagonal — phụ thuộc chỉ hướng vào domain</div>
-        <div class="layer"><div class="nm" style="background:var(--blue)">presentation<small>controllers · dtos</small></div><div class="tx">Nhận HTTP, validate bằng Zod, gọi handler. <b>Không chứa nghiệp vụ.</b> Ví dụ <code>analysis.controller.ts</code> chỉ 1 dòng gọi <code>RunAnalysisHandler</code>.</div></div>
-        <div class="layer"><div class="nm" style="background:#5B6B8C">application<small>commands · queries · ports</small></div><div class="tx">Điều phối 1 use case: mở transaction, gọi port, ghi dữ liệu. Mỗi use case một file <code>*.handler.ts</code>. <b>Không import</b> mongoose / aws / infrastructure (CA2).</div></div>
-        <div class="layer"><div class="nm" style="background:var(--ink)">domain<small>entities · VO · ports</small></div><div class="tx">Quy tắc nghiệp vụ thuần: entity, value-object (<code>*.vo.ts</code>), interface port (<code>*.port.ts</code>), hàm tính DQ. <b>Không biết NestJS hay Mongoose</b> (CA1).</div></div>
-        <div class="layer"><div class="nm" style="background:#9C7A1E">infrastructure<small>persistence · adapters</small></div><div class="tx">Cài đặt port: Mongoose <code>*.schema.ts</code> + <code>*.repository.ts</code> + <code>*.mapper.ts</code>; adapter S3, Ollama, bcrypt, Google OAuth.</div></div>
+        <div class="h5" style="margin:0">controller → service → port ← adapter</div>
+        <div class="layer"><div class="nm" style="background:var(--blue)">cổng vào<small>*.controller · gateway</small></div><div class="tx">Nhận HTTP / socket, validate bằng Zod, gọi service. <b>Không chứa nghiệp vụ.</b> Ví dụ <code>AnalysisController.runAnalysis</code> chỉ gọi <code>analysisService.runAnalysis</code>.</div></div>
+        <div class="layer"><div class="nm" style="background:#5B6B8C">nghiệp vụ<small>*.service · loader · subscriber</small></div><div class="tx">Điều phối use case: mở transaction, gọi port, ghi dữ liệu. <b>Không import</b> mongoose / aws / repository (CA2).</div></div>
+        <div class="layer"><div class="nm" style="background:var(--ink)">thuần<small>*.types · *.util</small></div><div class="tx">Entity, interface port + token, hàm tính DQ. <b>Không biết NestJS hay Mongoose</b> (CA1).</div></div>
+        <div class="layer"><div class="nm" style="background:#9C7A1E">hạ tầng<small>*.repository · adapter</small></div><div class="tx">Cài đặt port: <code>*.schema.ts</code> + <code>*.repository.ts</code> + <code>*.mapper.ts</code> (Mongoose); <code>*.adapter.ts</code> cho Ollama, bcrypt, Google OAuth.</div></div>
         <div class="card" style="padding:9px 12px;font-size:12px;line-height:1.5;margin-top:2px">
           <div class="h5" style="margin-bottom:3px">Quy ước chung (kiểm tự động)</div>
           <ul class="dash" style="margin:0">
-            <li><b>MM2</b>: module khác chỉ import qua <code>index.ts</code>, cấm import sâu <code>../datasets/domain/…</code></li>
-            <li><b>CA1 / CA2</b>: domain, application không import infra — ESLint mức <b>error</b></li>
-            <li><b>CA5</b>: <code>shared/</code> không import <code>modules/</code> — mức warn (còn 1 vi phạm đã biết)</li>
-            <li>Cấm <code>any</code> · 5 test kiến trúc chạy bằng <code>pnpm test:arch</code></li>
+            <li><b>MM2</b>: module khác chỉ import qua <code>index.ts</code>, cấm import sâu <code>../datasets/datasets.service</code></li>
+            <li><b>CA1 / CA2</b>: types/util và service không import hạ tầng — ESLint mức <b>error</b></li>
+            <li><b>CA5</b>: <code>shared/</code> không import <code>modules/</code> — mức warn, hiện 0 vi phạm</li>
+            <li>Cấm <code>any</code> · 9 file test kiến trúc (64 ca), gồm luật bắt buộc module phẳng</li>
           </ul>
         </div>
       </div>
     </div>
   </div>
-  <div class="foot"><span>Nguồn: docs/adr/0002-hybrid-modular-monolith.md dòng 17-34 · eslint.config.mjs:69, 100-219 · be-facts.md §2</span><span class="pg"></span></div>
+  <div class="foot"><span>Nguồn: docs/adr/0003-all-simple-modular-monolith.md · eslint.config.mjs:69, 112-192 · test/helpers/resolve-import.ts:82-87</span><span class="pg"></span></div>
 </section>
 
 <!-- ========== 8 · MODULES ========== -->
-<section class="slide" data-notes="Bên trái là cây thư mục thật của src/modules, bấm từng module để mở. Bên phải so sánh 2 khuôn bằng ví dụ thật: datasets là Hexagonal, feedback là Simple.">
+<section class="slide" data-notes="Bên trái là cây thư mục thật của src/modules, bấm từng module để mở. Bên phải là module datasets làm ví dụ: request đi qua từng file phẳng. Nút thứ hai cho số liệu trước và sau khi làm phẳng: 309 file còn 175, 87 handler gộp thành 8 service, API và test không đổi.">
   <div class="kicker">07 · Modules</div>
-  <h1><code style="font-size:26px">src/modules/</code> — <em>13</em> module, <em>2</em> khuôn cấu trúc</h1>
+  <h1><code style="font-size:26px">src/modules/</code> — <em>13</em> module, <em>1</em> cấu trúc phẳng</h1>
   <div class="body">
     <div class="row" style="height:100%;gap:16px">
       <div class="card tree" style="width:620px" id="tree"></div>
       <div class="col" style="flex:1;gap:8px">
-        <div class="row" style="gap:8px"><button class="btn on" data-arch="hex">Hexagonal · datasets/</button><button class="btn" data-arch="simple">Simple · feedback/</button></div>
+        <div class="row" style="gap:8px"><button class="btn on" data-arch="flat">Module phẳng · datasets/</button><button class="btn" data-arch="diff">Trước → sau</button></div>
         <div class="card" style="flex:1;position:relative;padding:10px 12px" id="archview"></div>
       </div>
     </div>
   </div>
-  <div class="foot"><span>Nguồn: ls src/backend/src/modules/* (2 cấp) · be-facts.md §2.1, §3.2–3.3, §4 · feedback.service.ts</span><span class="pg"></span></div>
+  <div class="foot"><span>Nguồn: ls src/backend/src/modules/* (29/11, không tính spec) · số route: đếm decorator · docs/adr/0003 (số liệu đo)</span><span class="pg"></span></div>
 </section>
 
 <!-- ========== 9 · 8 NGUYÊN TẮC API ========== -->
@@ -602,7 +612,7 @@ svg.wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
   <div class="kicker">12 · Stack tech</div>
   <h1>Stack công nghệ — mỗi tầng dùng <em>gì</em>, để làm <em>gì</em></h1>
   <div class="body">
-    <div class="stack"><div class="layer-card" style="--c:var(--blue)"><h4>Frontend</h4><div class="it"><b>React</b><i>19</i><span>giao diện, React Compiler</span></div><div class="it"><b>Vite</b><i>8</i><span>dev server + build</span></div><div class="it"><b>React Router</b><i>8</i><span>định tuyến trang</span></div><div class="it"><b>TanStack Query</b><i>5</i><span>cache và gọi lại API</span></div><div class="it"><b>axios</b><i>1.20</i><span>HTTP client, gắn Bearer token</span></div><div class="it"><b>Dexie</b><i>4</i><span>IndexedDB, dùng khi offline</span></div><div class="it"><b>three.js + R3F</b><i>0.186</i><span>cảnh 3D của dataset</span></div><div class="it"><b>openapi-typescript</b><i>7</i><span>sinh type từ Swagger</span></div></div><div class="layer-card" style="--c:var(--clay)"><h4>Backend</h4><div class="it"><b>NestJS</b><i>11</i><span>module + DI trên Express</span></div><div class="it"><b>TypeScript</b><i>6</i><span>cấm any, kiểm bằng ESLint</span></div><div class="it"><b>Zod</b><i>3</i><span>validate body/query, sinh OpenAPI</span></div><div class="it"><b>Swagger</b><i>11</i><span>tài liệu /api/v1/docs</span></div><div class="it"><b>CASL</b><i>7</i><span>phân quyền RBAC + ABAC</span></div><div class="it"><b>passport-jwt · bcrypt</b><span>JWT, băm mật khẩu</span></div><div class="it"><b>helmet · throttler</b><span>header bảo mật, 200 req/phút</span></div></div><div class="layer-card" style="--c:var(--green)"><h4>Dữ liệu & lưu trữ</h4><div class="it"><b>MongoDB</b><i>7</i><span>replica set, có transaction</span></div><div class="it"><b>Mongoose</b><i>9</i><span>ODM, schema + index</span></div><div class="it"><b>Cloudflare R2</b><i>S3</i><span>CSV gốc, PDF, đính kèm</span></div><div class="it"><b>@aws-sdk/client-s3</b><i>3</i><span>đọc / ghi R2</span></div></div><div class="layer-card" style="--c:var(--amber)"><h4>Phân tích & AI</h4><div class="it"><b>simple-statistics</b><i>8</i><span>thống kê, ngoại lai</span></div><div class="it"><b>ml-matrix</b><i>6</i><span>ma trận tương quan, VIF</span></div><div class="it"><b>Ollama / vLLM</b><span>model cục bộ, mặc định qwen3:8b</span></div><div class="it"><b>PDFKit</b><i>0.20</i><span>báo cáo PDF tiếng Việt</span></div></div><div class="layer-card" style="--c:var(--purple)"><h4>Kiểm thử</h4><div class="it"><b>Jest + supertest</b><i>30 · 7</i><span>unit → e2e BE</span></div><div class="it"><b>Vitest + Testing Library</b><i>5</i><span>test FE</span></div><div class="it"><b>Playwright</b><i>1.61</i><span>e2e trên trình duyệt</span></div><div class="it"><b>k6</b><span>kiểm thử tải theo VU</span></div></div><div class="layer-card" style="--c:#5B6B8C"><h4>Triển khai & vận hành</h4><div class="it"><b>Docker + Compose</b><span>node:22-bookworm-slim</span></div><div class="it"><b>pnpm · yarn</b><span>BE · FE</span></div><div class="it"><b>Prometheus + Grafana</b><span>giám sát CPU / RAM</span></div><div class="it"><b>ESLint</b><i>10</i><span>giữ ranh giới kiến trúc</span></div></div></div>
+    <div class="stack"><div class="layer-card" style="--c:var(--blue)"><h4>Frontend</h4><div class="it"><b>React</b><i>19</i><span>giao diện, React Compiler</span></div><div class="it"><b>Vite</b><i>8</i><span>dev server + build</span></div><div class="it"><b>React Router</b><i>8</i><span>định tuyến trang</span></div><div class="it"><b>TanStack Query</b><i>5</i><span>dọn cache khi đổi phiên</span></div><div class="it"><b>axios</b><i>1.20</i><span>HTTP client, gắn Bearer token</span></div><div class="it"><b>Dexie</b><i>4</i><span>IndexedDB, dùng khi offline</span></div><div class="it"><b>three.js + R3F</b><i>0.186</i><span>cảnh 3D của dataset</span></div><div class="it"><b>openapi-typescript</b><i>7</i><span>sinh type từ Swagger</span></div></div><div class="layer-card" style="--c:var(--clay)"><h4>Backend</h4><div class="it"><b>NestJS</b><i>11</i><span>module + DI trên Express</span></div><div class="it"><b>TypeScript</b><i>6</i><span>cấm any, kiểm bằng ESLint</span></div><div class="it"><b>Zod</b><i>3</i><span>validate body/query, sinh OpenAPI</span></div><div class="it"><b>Swagger</b><i>11</i><span>tài liệu /api/v1/docs</span></div><div class="it"><b>CASL</b><i>7</i><span>phân quyền RBAC + ABAC</span></div><div class="it"><b>passport-jwt · bcrypt</b><span>JWT, băm mật khẩu</span></div><div class="it"><b>helmet · throttler</b><span>header bảo mật, 200 req/phút</span></div></div><div class="layer-card" style="--c:var(--green)"><h4>Dữ liệu & lưu trữ</h4><div class="it"><b>MongoDB</b><i>7</i><span>replica set, có transaction</span></div><div class="it"><b>Mongoose</b><i>9</i><span>ODM, schema + index</span></div><div class="it"><b>Cloudflare R2</b><i>S3</i><span>CSV gốc, PDF, đính kèm</span></div><div class="it"><b>@aws-sdk/client-s3</b><i>3</i><span>đọc / ghi R2</span></div></div><div class="layer-card" style="--c:var(--amber)"><h4>Phân tích & AI</h4><div class="it"><b>simple-statistics</b><i>8</i><span>thống kê, ngoại lai</span></div><div class="it"><b>ml-matrix</b><i>6</i><span>ma trận tương quan, VIF</span></div><div class="it"><b>Ollama / vLLM</b><span>model cục bộ, mặc định qwen3:8b</span></div><div class="it"><b>PDFKit</b><i>0.20</i><span>báo cáo PDF tiếng Việt</span></div></div><div class="layer-card" style="--c:var(--purple)"><h4>Kiểm thử</h4><div class="it"><b>Jest + supertest</b><i>30 · 7</i><span>unit → e2e BE</span></div><div class="it"><b>Vitest + Testing Library</b><i>5</i><span>test FE</span></div><div class="it"><b>Playwright</b><i>1.61</i><span>e2e trên trình duyệt</span></div><div class="it"><b>k6</b><span>kiểm thử tải theo VU</span></div></div><div class="layer-card" style="--c:#5B6B8C"><h4>Triển khai & vận hành</h4><div class="it"><b>Docker + Compose</b><span>node:22-bookworm-slim</span></div><div class="it"><b>pnpm · yarn</b><span>BE · FE</span></div><div class="it"><b>Prometheus + Grafana</b><span>giám sát CPU / RAM</span></div><div class="it"><b>ESLint</b><i>10</i><span>giữ ranh giới kiến trúc</span></div></div></div>
     <div class="why">
       <div><b>NestJS</b> có sẵn module + DI → hợp <b>Modular Monolith</b>, đổi adapter (Ollama ↔ vLLM) không sửa nghiệp vụ</div>
       <div><b>MongoDB</b> → mỗi dòng CSV là 1 document, cột khác nhau giữa các dataset vẫn lưu được</div>
@@ -646,7 +656,7 @@ svg.wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
       </div>
     </div>
   </div>
-  <div class="foot"><span>Nguồn: all-exceptions.filter.ts:51-138 · analysis-limit.util.ts:59-66, 158-171 · refresh-access-token.handler.ts:99-116 · zod-validation.pipe.ts:14-25</span><span class="pg"></span></div>
+  <div class="foot"><span>Nguồn: all-exceptions.filter.ts:51-138 · analysis-limit.util.ts:59-66, 158-171 · auth.service.ts:431-449 · zod-validation.pipe.ts:14-25</span><span class="pg"></span></div>
 </section>
 
 <!-- ========== 15 · LUỒNG 1 TÍNH NĂNG ========== -->
@@ -668,24 +678,183 @@ svg.wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
         </div>
       </div>
       <div class="codepane">
-        <div class="file" id="pFile">—</div>
+        <div class="file"><span id="pFile">—</span><span id="pOpen"></span></div>
         <pre id="pCode">Bấm Play hoặc ▶ để bắt đầu.</pre>
-        <div class="card expl" id="pExpl">Mỗi bước: thư mục mở ra tới đúng file đang chạy, bên phải là code thật (rút gọn).</div>
+        <div class="card expl" id="pExpl">Mỗi bước: thư mục mở ra tới đúng file đang chạy, bên phải là code trích, có chỗ rút gọn.</div>
       </div>
     </div>
   </div>
-  <div class="foot"><span>Nguồn: nhánh backend (src/backend/src) + nhánh frontend (src/frontend/src)</span><span class="pg"></span></div>
+  <div class="foot"><span>Nguồn: src/backend/src + src/frontend/src (29/11) · một số bước rút gọn cho dễ đọc, bấm ↗ để mở file thật</span><span class="pg"></span></div>
+</section>
+
+<!-- ========== FE · kiến trúc ========== -->
+<section class="slide fe" data-notes="Giao diện ở trên, gọi xuống hook, service rồi HTTP client. Request đi xuống, dữ liệu đi ngược lên đúng các tầng đó. Luật import không chỉ là quy ước: rule frontend-layers ở mức error, ví dụ service không được import component.">
+  <div class="kicker">15 · Frontend · Kiến trúc</div>
+  <h1>Frontend chia <em>6 tầng</em>, chiều import <em>ESLint kiểm tự động</em></h1>
+  <div class="body"><div style="display:grid;grid-template-columns:600px 1fr;gap:16px;height:100%">
+ <div class="col" style="gap:8px">
+  <div class="layer"><div class="nm" style="background:var(--ink)">app<small>router · guards · runtime</small></div><div class="tx">Khởi động, gắn route, chặn trang riêng tư (<code>ProtectedRoute</code>), dựng HTTP client và phiên.</div></div>
+  <div class="layer"><div class="nm" style="background:var(--blue)">views<small>management · processing</small></div><div class="tx">Màn hình theo route: Workspace, Project, Data View, Phân tích, 3D.</div></div>
+  <div class="layer"><div class="nm" style="background:var(--blue)">components<small>ui · workspace · project</small></div><div class="tx">Linh kiện dùng lại. <code>components/ui</code> là Design System, không gọi API.</div></div>
+  <div class="layer"><div class="nm" style="background:#5B6B8C">hooks<small>useAuth · useManagementStore</small></div><div class="tx">Nối React với service và store qua context.</div></div>
+  <div class="layer"><div class="nm" style="background:var(--clay)">services<small>auth · management · processing</small></div><div class="tx">Điều phối nghiệp vụ, gọi endpoint, kiểm dữ liệu trả về khi chạy.</div></div>
+  <div class="layer"><div class="nm" style="background:#9C7A1E">lib · repositories<small>axios · IndexedDB</small></div><div class="tx"><code>ApiClient</code> gắn Bearer, mở khung <code>{success, data}</code>; Dexie giữ bản nháp và dữ liệu offline.</div></div>
+  <div class="card" style="padding:9px 12px;font-size:12.5px;line-height:1.55"><b>Chiều đi:</b> view → hook → service → <code>ApiClient</code> → <code>/api/v1</code><br><b>Chiều về:</b> mở khung → service kiểm kiểu → store / state → React vẽ lại</div>
+ </div>
+ <div class="col" style="gap:8px"><div class="h5" style="margin:0">Tầng nào không được import tầng nào</div>
+  <pre class="term fx"><span class="c">// src/frontend/eslint.config.js</span>
+const forbiddenLayers = {
+  views: ['app'],
+  components: ['app', 'views'],
+  hooks: ['app', 'views', 'components'],
+  graphics: uiLayers,
+  math: uiLayers,
+  services: uiLayers,
+  repositories: uiLayers,
+  sync: uiLayers,
+  lib: uiLayers,
+  configs: uiLayers,
+  utils: uiLayers,
+}</pre>
+  <div class="card" style="padding:9px 12px;font-size:12.5px;line-height:1.55">Rule <code>architecture/frontend-layers</code> mức <b>error</b>; mục tiêu chuyển hết sang Design System mới ở mức <b>warn</b>. Hiện chỉ <code>src/lib</code> import <code>axios</code>.</div></div>
+</div></div>
+  <div class="foot"><span>Nguồn: src/frontend/eslint.config.js · src/app, src/lib/axios-client.ts:51-66, 102-113</span><span class="pg"></span></div>
+</section>
+
+<!-- ========== FE · thư mục ========== -->
+<section class="slide fe" data-notes="Mười sáu thư mục cấp một. Muốn tìm màn hình thì vào views, tìm chỗ gọi API thì vào services, tìm HTTP chung thì vào lib. Thư mục sync mới là chỗ dành sẵn.">
+  <div class="kicker">16 · Frontend · Thư mục</div>
+  <h1><code style="font-size:26px">src/frontend/src/</code> — <em>16</em> thư mục, tìm code theo trách nhiệm</h1>
+  <div class="body"><div style="display:grid;grid-template-columns:1fr 1fr;gap:16px"><div class="card" style="padding:10px 14px"><table class="tbl" style="font-size:14px"><tr><th>Thư mục</th><th>Trách nhiệm</th><th style="text-align:right">File .ts/.tsx</th></tr><tr><td class="mono" style="font-size:13.5px"><b>app/</b></td><td>khởi động, router, guards, provider</td><td style="text-align:right">28</td></tr><tr><td class="mono" style="font-size:13.5px"><b>views/</b></td><td>màn hình theo route</td><td style="text-align:right">68</td></tr><tr><td class="mono" style="font-size:13.5px"><b>components/</b></td><td>linh kiện giao diện dùng lại</td><td style="text-align:right">137</td></tr><tr><td class="mono" style="font-size:13.5px"><b>hooks/</b></td><td>logic React, nối context</td><td style="text-align:right">29</td></tr><tr><td class="mono" style="font-size:13.5px"><b>services/</b></td><td>gọi API, store, phiên, offline</td><td style="text-align:right">33</td></tr><tr><td class="mono" style="font-size:13.5px"><b>repositories/</b></td><td>IndexedDB (Dexie)</td><td style="text-align:right">8</td></tr><tr><td class="mono" style="font-size:13.5px"><b>lib/</b></td><td>HTTP client, OpenAPI, sessionStorage</td><td style="text-align:right">6</td></tr><tr><td class="mono" style="font-size:13.5px"><b>types/</b></td><td>kiểu domain + kiểu sinh từ OpenAPI</td><td style="text-align:right">48</td></tr></table></div><div class="card" style="padding:10px 14px"><table class="tbl" style="font-size:14px"><tr><th>Thư mục</th><th>Trách nhiệm</th><th style="text-align:right">File .ts/.tsx</th></tr><tr><td class="mono" style="font-size:13.5px"><b>graphics/</b></td><td>shader, geometry Three.js thuần</td><td style="text-align:right">59</td></tr><tr><td class="mono" style="font-size:13.5px"><b>math/</b></td><td>công thức hình học 3D</td><td style="text-align:right">7</td></tr><tr><td class="mono" style="font-size:13.5px"><b>configs/</b></td><td>URL API, hạn mức upload</td><td style="text-align:right">3</td></tr><tr><td class="mono" style="font-size:13.5px"><b>utils/</b></td><td>đọc access token</td><td style="text-align:right">4</td></tr><tr><td class="mono" style="font-size:13.5px"><b>styles/</b></td><td>token CSS, theme sáng / tối</td><td style="text-align:right">0</td></tr><tr><td class="mono" style="font-size:13.5px"><b>assets/</b></td><td>ảnh, font</td><td style="text-align:right">0</td></tr><tr><td class="mono" style="font-size:13.5px"><b>__tests__/</b></td><td>test Vitest</td><td style="text-align:right">98</td></tr><tr><td class="mono" style="font-size:13.5px"><b>sync/</b></td><td>mới có README, chưa có code</td><td style="text-align:right">0</td></tr></table></div></div>
+<div class="concl" style="grid-template-columns:repeat(3,1fr);margin-top:16px"><div><span class="ct">Muốn sửa màn hình</span><code>views/</code> → <code>components/</code> → <code>styles/</code></div><div><span class="ct">Muốn sửa lời gọi API</span><code>services/</code> → <code>types/services-type/</code> → <code>lib/</code></div><div><span class="ct">Quy mô</span><b>431</b> file <code>.ts/.tsx</code> ngoài test (có cả kiểu do máy sinh)</div></div></div>
+  <div class="foot"><span>Nguồn: ls và đếm file trong src/frontend/src (29/11)</span><span class="pg"></span></div>
+</section>
+
+<!-- ========== FE · phiên ========== -->
+<section class="slide fe" data-notes="Chín pha của phiên. Khi access token hết hạn, frontend kiểm tra API còn sống, rồi hỏi người dùng có gia hạn không; đồng ý mới gọi refresh. Mạng lỗi mà token còn hạn thì chuyển sang local-limited. Từ chối, lỗi gia hạn hay không kiểm được API đều kết thúc phiên.">
+  <div class="kicker">17 · Frontend · Phiên đăng nhập</div>
+  <h1>Phiên đăng nhập là <em>máy trạng thái 9 pha</em>, gia hạn phải <em>hỏi người dùng</em></h1>
+  <div class="body"><div class="card" style="padding:8px 10px"><svg width="100%" viewBox="0 0 1180 334"><defs><marker id="feo" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#C2571F"/></marker><marker id="fer" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" fill="#B83A30"/></marker></defs><rect x="20" y="20" width="180" height="52" rx="10" fill="#EFE3C2" stroke="#1C2540" stroke-width="1.6"/><text x="110.0" y="43" text-anchor="middle" font-size="13" font-weight="700" fill="#1C2540" font-family="JetBrains Mono">bootstrapping</text><text x="110.0" y="60" text-anchor="middle" font-size="10.5" fill="#1C2540" opacity=".85">đọc sessionStorage</text><rect x="20" y="140" width="180" height="52" rx="10" fill="#FFFCF5" stroke="#1C2540" stroke-width="1.6"/><text x="110.0" y="163" text-anchor="middle" font-size="13" font-weight="700" fill="#1C2540" font-family="JetBrains Mono">anonymous</text><text x="110.0" y="180" text-anchor="middle" font-size="10.5" fill="#1C2540" opacity=".85">chưa đăng nhập</text><rect x="260" y="140" width="180" height="52" rx="10" fill="#DCE7F6" stroke="#1C2540" stroke-width="1.6"/><text x="350.0" y="163" text-anchor="middle" font-size="13" font-weight="700" fill="#1C2540" font-family="JetBrains Mono">signing-in</text><text x="350.0" y="180" text-anchor="middle" font-size="10.5" fill="#1C2540" opacity=".85">POST /auth/login</text><rect x="500" y="140" width="180" height="52" rx="10" fill="#1C2540" stroke="#1C2540" stroke-width="1.6"/><text x="590.0" y="163" text-anchor="middle" font-size="13" font-weight="700" fill="#fff" font-family="JetBrains Mono">authenticated</text><text x="590.0" y="180" text-anchor="middle" font-size="10.5" fill="#fff" opacity=".85">phiên hợp lệ</text><rect x="500" y="20" width="180" height="52" rx="10" fill="#FBEBCB" stroke="#1C2540" stroke-width="1.6"/><text x="590.0" y="43" text-anchor="middle" font-size="13" font-weight="700" fill="#1C2540" font-family="JetBrains Mono">local-limited</text><text x="590.0" y="60" text-anchor="middle" font-size="10.5" fill="#1C2540" opacity=".85">mạng lỗi / 5xx, token còn hạn</text><rect x="740" y="140" width="180" height="52" rx="10" fill="#DCE7F6" stroke="#1C2540" stroke-width="1.6"/><text x="830.0" y="163" text-anchor="middle" font-size="13" font-weight="700" fill="#1C2540" font-family="JetBrains Mono">checking-health</text><text x="830.0" y="180" text-anchor="middle" font-size="10.5" fill="#1C2540" opacity=".85">GET /health</text><rect x="980" y="140" width="180" height="52" rx="10" fill="#F7DCCB" stroke="#1C2540" stroke-width="1.6"/><text x="1070.0" y="163" text-anchor="middle" font-size="13" font-weight="700" fill="#1C2540" font-family="JetBrains Mono">awaiting-consent</text><text x="1070.0" y="180" text-anchor="middle" font-size="10.5" fill="#1C2540" opacity=".85">hỏi có gia hạn không</text><rect x="740" y="256" width="180" height="52" rx="10" fill="#DCE7F6" stroke="#1C2540" stroke-width="1.6"/><text x="830.0" y="279" text-anchor="middle" font-size="13" font-weight="700" fill="#1C2540" font-family="JetBrains Mono">refreshing</text><text x="830.0" y="296" text-anchor="middle" font-size="10.5" fill="#1C2540" opacity=".85">POST /auth/refresh</text><rect x="260" y="256" width="180" height="52" rx="10" fill="#F8DAD6" stroke="#1C2540" stroke-width="1.6"/><text x="350.0" y="279" text-anchor="middle" font-size="13" font-weight="700" fill="#1C2540" font-family="JetBrains Mono">signing-out</text><text x="350.0" y="296" text-anchor="middle" font-size="10.5" fill="#1C2540" opacity=".85">dọn cache + sessionStorage</text><path d="M110 72 V140" stroke="#C2571F" stroke-width="1.8" fill="none" marker-end="url(#feo)"/><text x="116" y="110" font-size="10.5" font-weight="600" fill="#C2571F" text-anchor="start" style="paint-order:stroke;stroke:#FFFCF5;stroke-width:4px">không có phiên</text><path d="M200 166 H260" stroke="#C2571F" stroke-width="1.8" fill="none" marker-end="url(#feo)"/><path d="M440 166 H500" stroke="#C2571F" stroke-width="1.8" fill="none" marker-end="url(#feo)"/><text x="470" y="158" font-size="10.5" font-weight="600" fill="#C2571F" text-anchor="middle" style="paint-order:stroke;stroke:#FFFCF5;stroke-width:4px">đúng</text><path d="M200 46 H470 Q485 46 490 70 L520 140" stroke="#C2571F" stroke-width="1.8" fill="none" marker-end="url(#feo)"/><text x="330" y="38" font-size="10.5" font-weight="600" fill="#C2571F" text-anchor="middle" style="paint-order:stroke;stroke:#FFFCF5;stroke-width:4px">GET /users/me đạt</text><path d="M560 72 V140" stroke="#C2571F" stroke-width="1.8" fill="none" marker-end="url(#feo)"/><path d="M620 140 V72" stroke="#C2571F" stroke-width="1.8" fill="none" marker-end="url(#feo)"/><text x="628" y="110" font-size="10.5" fill="#6B6A66">mạng lỗi ⇄ kiểm lại</text><path d="M680 166 H740" stroke="#C2571F" stroke-width="1.8" fill="none" marker-end="url(#feo)"/><text x="710" y="158" font-size="10.5" font-weight="600" fill="#C2571F" text-anchor="middle" style="paint-order:stroke;stroke:#FFFCF5;stroke-width:4px">hết hạn</text><path d="M920 166 H980" stroke="#C2571F" stroke-width="1.8" fill="none" marker-end="url(#feo)"/><text x="950" y="158" font-size="10.5" font-weight="600" fill="#C2571F" text-anchor="middle" style="paint-order:stroke;stroke:#FFFCF5;stroke-width:4px">API sống</text><path d="M1070 192 V282 H920" stroke="#C2571F" stroke-width="1.8" fill="none" marker-end="url(#feo)"/><text x="1078" y="245" font-size="10.5" font-weight="600" fill="#C2571F" text-anchor="start" style="paint-order:stroke;stroke:#FFFCF5;stroke-width:4px">đồng ý</text><path d="M740 282 H590 V192" stroke="#C2571F" stroke-width="1.8" fill="none" marker-end="url(#feo)"/><text x="665" y="274" font-size="10.5" font-weight="600" fill="#C2571F" text-anchor="middle" style="paint-order:stroke;stroke:#FFFCF5;stroke-width:4px">token mới + /users/me</text><path d="M500 180 H470 V282 H440" stroke="#B83A30" stroke-width="1.8" fill="none" marker-end="url(#fer)"/><text x="476" y="236" font-size="10.5" font-weight="600" fill="#B83A30" text-anchor="start" style="paint-order:stroke;stroke:#FFFCF5;stroke-width:4px">đăng xuất</text><path d="M260 282 H110 V192" stroke="#B83A30" stroke-width="1.8" fill="none" marker-end="url(#fer)"/><text x="20" y="326" font-size="11.5" font-weight="600" fill="#B83A30">Từ chối gia hạn, API không trả lời hoặc refresh lỗi → signing-out → anonymous</text></svg></div>
+<div style="display:grid;grid-template-columns:1fr 1.1fr;gap:14px;margin-top:10px">
+ <div class="card" style="padding:10px 14px;font-size:13px;line-height:1.55"><ul class="dash" style="margin:0"><li>Token ở <code>sessionStorage</code>, một khóa <code>data-quality.auth.v1</code>; chỉ 4 trường, không lưu mật khẩu, vai trò</li><li>Mỗi thao tác mang số <code>generation</code>: kết quả về muộn của phiên cũ bị bỏ</li><li>Đăng xuất: xóa cache + khóa phiên rồi gọi <code>POST /auth/logout</code>; backend thu hồi <b>phiên refresh</b></li><li><b>Hạn chế:</b> access token cũ còn dùng được tới khi hết hạn (≤ 15 phút); token trong sessionStorage đọc được nếu bị XSS</li></ul></div>
+ <pre class="term fx"><span class="c">// src/frontend/src/services/auth/session-coordinator.ts</span>
+    if (!accepted) { endSession(); return Promise.resolve() }
+...
+        const renewed = await options.auth.refresh({ refresh_token: previous.refreshToken }, { signal })
+        if (!isCurrent(captured)) return
+        const candidate: StoredSession = { ...previous, accessToken: renewed.accessToken, refreshToken: renewed.refreshToken }</pre>
+</div></div>
+  <div class="foot"><span>Nguồn: src/types/auth/session-coordinator.types.ts:17-38 · src/services/auth/session-coordinator.ts:109-288 · src/lib/session-storage.ts:6-43</span><span class="pg"></span></div>
+</section>
+
+<!-- ========== FE · luồng ========== -->
+<section class="slide fe" data-notes="Wizard có bốn bước. Bước cuối gọi lần lượt tạo project, tải CSV, thêm thành viên. Nếu hỏng giữa chừng, store nhớ phần đã xong trong bộ nhớ của tab, lần thử lại làm tiếp chứ không tạo project thứ hai.">
+  <div class="kicker">18 · Frontend · Luồng nghiệp vụ</div>
+  <h1>Từ Workspace tới Project: <em>4 bước</em>, thử lại <em>chỉ làm phần dở</em></h1>
+  <div class="body"><div class="seq" style="padding:12px"><div class="s"><span class="n">1</span><b>Thông tin Project</b>Chọn Workspace, nhập tên và mô tả</div><div class="arr">→</div><div class="s"><span class="n">2</span><b>Import Dataset</b>Chọn CSV, đọc trước trên máy; bản nháp giữ ở IndexedDB</div><div class="arr">→</div><div class="s"><span class="n">3</span><b>Thành viên</b>Chọn từ thành viên Workspace, vai trò <code>member</code> / <code>viewer</code></div><div class="arr">→</div><div class="s"><span class="n">4</span><b>Xác nhận</b>Tạo project → tải CSV → thêm thành viên; cần có mạng</div></div>
+<div style="display:grid;grid-template-columns:1fr 1.15fr;gap:14px;margin-top:12px">
+ <div class="col" style="gap:8px"><table class="tbl card" style="font-size:12.5px"><tr><th>Việc</th><th>API</th></tr><tr><td>Tạo workspace</td><td class="mono">POST /workspaces</td></tr><tr><td>Tạo project</td><td class="mono">POST /workspaces/{id}/projects</td></tr><tr><td>Tải CSV</td><td class="mono">POST /projects/{id}/datasets/upload</td></tr><tr><td>Thêm thành viên</td><td class="mono">POST /projects/{id}/members</td></tr><tr><td>Đổi tên, chuyển chủ</td><td class="mono">PATCH … · POST …/transfer-owner</td></tr></table>
+ <div class="card" style="padding:9px 12px;font-size:12.5px;line-height:1.55"><b>Khóa lạc quan:</b> lệnh sửa gửi <code>expectedVersion</code>, dữ liệu cũ thì server từ chối.<br><b>Hạn mức bản nháp:</b> 50 MiB / file · 200 MiB / tài khoản · 500 MiB tổng.</div></div>
+ <div class="col" style="gap:8px"><div class="h5" style="margin:0">Thử lại chỉ làm phần chưa xong</div><pre class="term fx"><span class="c">// src/frontend/src/services/management/management.store.ts</span>
+      const key = `${input.workspaceId}:${input.name.trim().toLowerCase()}`
+      let draft = drafts.get(key)
+      if (!draft) {
+...
+        if (!draft.uploaded) {
+          await uploadCsv(project.id, input.dataset.file, local, () =&gt; { draft.uploaded = true })
+          draft.confirmed = true
+...
+        failedStep = 'thêm thành viên'
+...
+      } catch {
+        await load().catch(() =&gt; {})
+        throw new Error(`Project “${input.name}” đã được tạo, nhưng bước ${failedStep} chưa hoàn tất. Mở project để kiểm tra trước khi thử lại.`)
+      }</pre></div>
+</div></div>
+  <div class="foot"><span>Nguồn: src/components/project/create/project-wizard.tsx:24 · src/services/management/management.store.ts:771-821 · src/configs/upload-draft.config.ts</span><span class="pg"></span></div>
+</section>
+
+<!-- ========== FE · data view ========== -->
+<section class="slide fe" data-notes="Người dùng đặt bộ lọc. Service chọn GET hay POST tùy có lọc hay không, gửi qua ApiClient, backend kiểm quyền và truy vấn. Khi dữ liệu về, service kiểm từng dòng trước khi cho lên màn hình. Đổi bộ lọc thì request cũ bị hủy.">
+  <div class="kicker">19 · Frontend · Data View</div>
+  <h1>Lọc bản ghi trong <em>Data View</em>: mỗi lớp làm một việc</h1>
+  <div class="body"><div class="seq" style="padding:12px"><div class="s"><span class="n">1</span><b>LiveDatasetPanel</b>Giữ <code>query</code>; đổi bộ lọc → effect chạy lại</div><div class="arr">→</div><div class="s"><span class="n">2</span><b>DatasetService</b>Có lọc → <code>POST …/records/query</code>; không → <code>GET …/records</code></div><div class="arr">→</div><div class="s"><span class="n">3</span><b>ApiClient</b>Gắn Bearer, mở khung <code>{success, data}</code></div><div class="arr">→</div><div class="s"><span class="n">4</span><b>Backend</b>JWT, quyền, Zod → <code>DataViewService</code> → MongoDB, keyset cursor</div><div class="arr">→</div><div class="s"><span class="n">5</span><b>Kiểm khi về</b><code>items</code>, <code>meta</code>, <code>rowIndex</code> sai → lỗi, không vẽ</div></div>
+<div style="display:grid;grid-template-columns:1.1fr 1fr;gap:14px;margin-top:12px">
+ <pre class="term fx"><span class="c">// src/frontend/src/services/processing/dataset.service.ts</span>
+    async records(id: string, query: RecordQuery, signal: AbortSignal): Promise&lt;RecordPage&gt; {
+      const path = `/datasets/${encodeURIComponent(id)}/records`
+      const usesQuery = Boolean(query.search || query.filters?.length || query.sort?.length)
+      const data = await api.request&lt;unknown&gt;(usesQuery
+        ? { path: `${path}/query`, method: 'POST', data: query, auth: 'session', signal }
+        : { path, params: { limit: query.limit, cursor: query.cursor }, auth: 'session', signal })
+...
+      const items = data['items'].map((row: unknown): DatasetRow =&gt; {
+...
+      return { items, meta: { hasMore: meta['hasMore'], nextCursor: meta['nextCursor'] } }</pre>
+ <div class="col" style="gap:8px"><pre class="term fx"><span class="c">// src/frontend/src/views/processing/project/sections/live-dataset-panel.tsx</span>
+    const controller = new AbortController()
+...
+    return () =&gt; controller.abort()
+  }, [id, service, query, overview, attempt, initialPreview])</pre>
+ <div class="card" style="padding:10px 14px;font-size:13px;line-height:1.6"><ul class="dash" style="margin:0"><li><b>AbortController:</b> rời trang hoặc đổi bộ lọc thì hủy request cũ, kết quả muộn không đè kết quả mới</li><li><b>Con trỏ hợp lệ:</b> còn trang mà cursor rỗng hoặc lặp lại thì báo lỗi, không lặp vô hạn</li><li><b>Biểu đồ cột nhạy cảm:</b> FE hiểu <code>masked: true</code> do backend trả, không tự che</li></ul></div></div>
+</div></div>
+  <div class="foot"><span>Nguồn: src/views/processing/project/sections/live-dataset-panel.tsx:85-100 · src/services/processing/dataset.service.ts:29-31, 72-88</span><span class="pg"></span></div>
+</section>
+
+<!-- ========== FE · openapi ========== -->
+<section class="slide fe" data-notes="Backend sinh OpenAPI từ Zod. Frontend chạy yarn gen:types để lấy file đó và sinh kiểu. Service import kiểu đã sinh, nên sau khi sinh lại kiểu, chỗ dùng sai sẽ bị TypeScript báo lỗi. Kiểu chỉ có lúc biên dịch, nên dữ liệu chạy thật vẫn phải kiểm tay trong service.">
+  <div class="kicker">20 · Frontend · Hợp đồng API</div>
+  <h1>Kiểu TypeScript <em>sinh từ OpenAPI</em>, dữ liệu thật vẫn <em>kiểm lại khi chạy</em></h1>
+  <div class="body"><div class="seq" style="padding:12px"><div class="s"><span class="n">1</span><b>Backend</b>Zod + decorator → Swagger JSON</div><div class="arr">→</div><div class="s"><span class="n">2</span><b>yarn gen:types</b>Tải JSON, sửa <code>operationId</code> trùng</div><div class="arr">→</div><div class="s"><span class="n">3</span><b>lib/openapi.ts</b>65 path · 84 thao tác HTTP</div><div class="arr">→</div><div class="s"><span class="n">4</span><b>types/services-type</b>alias theo nhóm API</div><div class="arr">→</div><div class="s"><span class="n">5</span><b>services</b>import kiểu, dùng <code>satisfies</code></div></div>
+<div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px">
+ <div class="col" style="gap:8px"><div class="h5" style="margin:0">Kiểu do máy sinh</div><pre class="term fx"><span class="c">// src/frontend/src/types/services-type/dataViewVirtualGrid.ts</span>
+/** Auto-generated from OpenAPI. Do not edit manually. */
+import type { paths } from '../../lib/openapi'
+...
+export type postDatasetsByDatasetIdQueryRecordsRequest = paths["/api/v1/datasets/{datasetId}/records/query"]["post"]
+export type postDatasetsByDatasetIdQueryRecordsParams = postDatasetsByDatasetIdQueryRecordsRequest["parameters"]
+...
+export type postDatasetsByDatasetIdQueryRecordsRequestBody = NonNullable&lt;postDatasetsByDatasetIdQueryRecordsRequest["requestBody"]&gt;["content"][keyof NonNullable&lt;postDatasetsByDatasetIdQueryRecordsRequest["requestBody"]&gt;["content"]]</pre></div>
+ <div class="col" style="gap:8px"><div class="h5" style="margin:0">Service dùng kiểu đó</div><pre class="term fx"><span class="c">// src/frontend/src/services/processing/dataset.service.ts</span>
+import type { postDatasetsByDatasetIdQueryRecordsRequestBody as RecordQuery } from '../../types/services-type/dataViewVirtualGrid'
+...
+export const firstRecordQuery: RecordQuery = { limit: 50 }</pre>
+ <div class="card" style="padding:10px 14px;font-size:13px;line-height:1.6"><ul class="dash" style="margin:0"><li><b>Lúc viết code:</b> <code>strict</code>, <code>noUncheckedIndexedAccess</code>, <code>exactOptionalPropertyTypes</code></li><li><b>Lúc chạy:</b> service tự kiểm bằng <code>isRecord</code>, sai thì <code>ApiError('invalid-response')</code></li><li><b>Khớp hai phía:</b> OpenAPI ở FE có 84 thao tác, backend có 84 route</li></ul></div></div>
+</div></div>
+  <div class="foot"><span>Nguồn: src/frontend/scripts/generate-swagger-types.mjs · src/lib/openapi.json (đếm 29/11) · src/frontend/tsconfig.app.json:3-7</span><span class="pg"></span></div>
+</section>
+
+<!-- ========== FE · design system ========== -->
+<section class="slide fe" data-notes="Token chia ba tầng: giá trị thô, nghĩa sử dụng, rồi component. Đổi theme sáng tối là đổi tầng giữa. Nút đang tải tự khóa và báo aria-busy cho trình đọc màn hình. Việc chuyển hết màn hình cũ sang Design System còn đang làm, lint đang cảnh báo.">
+  <div class="kicker">21 · Frontend · Giao diện</div>
+  <h1>Design System: <em>3 tầng token</em>, một <em>bộ linh kiện</em> dùng chung</h1>
+  <div class="body"><div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px;height:100%">
+ <div class="card" style="padding:12px 14px"><div class="h5">1 · Token thô → token nghĩa</div><div class="col" style="gap:7px"><div style="display:flex;gap:8px;align-items:center;font-size:12.5px"><span style="width:34px;height:24px;border-radius:6px;border:1.5px solid var(--line);background:#00a878"></span><code>--brand-500</code><span style="color:var(--muted);font-family:var(--mono);font-size:11.5px">#00a878</span></div><div style="display:flex;gap:8px;align-items:center;font-size:12.5px"><span style="width:34px;height:24px;border-radius:6px;border:1.5px solid var(--line);background:#007a57"></span><code>--brand-700</code><span style="color:var(--muted);font-family:var(--mono);font-size:11.5px">#007a57</span></div><div style="display:flex;gap:8px;align-items:center;font-size:12.5px"><span style="width:34px;height:24px;border-radius:6px;border:1.5px solid var(--line);background:#f6f8f7"></span><code>--neutral-50</code><span style="color:var(--muted);font-family:var(--mono);font-size:11.5px">#f6f8f7</span></div><div style="display:flex;gap:8px;align-items:center;font-size:12.5px"><span style="width:34px;height:24px;border-radius:6px;border:1.5px solid var(--line);background:#202a29"></span><code>--neutral-900</code><span style="color:var(--muted);font-family:var(--mono);font-size:11.5px">#202a29</span></div><div style="display:flex;gap:8px;align-items:center;font-size:12.5px"><span style="width:34px;height:24px;border-radius:6px;border:1.5px solid var(--line);background:#dc2626"></span><code>--color-danger</code><span style="color:var(--muted);font-family:var(--mono);font-size:11.5px">#dc2626</span></div><div style="display:flex;gap:8px;align-items:center;font-size:12.5px"><span style="width:34px;height:24px;border-radius:6px;border:1.5px solid var(--line);background:#2f7cf6"></span><code>--accent-sky</code><span style="color:var(--muted);font-family:var(--mono);font-size:11.5px">#2f7cf6</span></div></div><pre class="term fx" style="margin-top:12px"><span class="c">// src/frontend/src/styles/tokens.css</span>
+  --color-canvas: var(--neutral-50);
+...
+  --color-brand: var(--brand-500);
+...
+  --color-action: var(--brand-700);</pre><div style="font-size:12.5px;line-height:1.5;margin-top:8px">Theme tối: <code>[data-theme='dark']</code> gán lại token nghĩa, ví dụ <code>--color-canvas: var(--neutral-950)</code>.</div></div>
+ <div class="card" style="padding:12px 14px"><div class="h5">2 · Trạng thái của Button (minh họa)</div><div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px"><span style="display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 18px;border-radius:14px;font-weight:700;font-size:13px;background:#007a57;color:#fff">Lưu</span><span style="display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 18px;border-radius:14px;font-weight:700;font-size:13px;background:#006146;color:#fff">Hover</span><span style="display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 18px;border-radius:14px;font-weight:700;font-size:13px;background:#007a57;color:#fff;outline:3px solid #23c18f;outline-offset:2px">Focus</span><span style="display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 18px;border-radius:14px;font-weight:700;font-size:13px;background:#007a57;color:#fff;opacity:.45">Khóa</span><span style="display:inline-flex;align-items:center;justify-content:center;height:40px;padding:0 18px;border-radius:14px;font-weight:700;font-size:13px;background:#007a57;color:#fff;opacity:.6">Đang lưu…</span></div><pre class="term fx"><span class="c">// src/frontend/src/components/ui/primitives/button/button.tsx</span>
+export function Button({ variant = 'primary', loading = false, disabled, type = 'button', className = '', children, ...props }: ButtonProps) {
+  const legacyClass = variant === 'plain' || variant === 'glass' ? '' : `button-${variant}`
+  return &lt;button {...props} type={type} data-variant={variant} className={`${styles['root']} ${legacyClass} ${className}`.trim()}
+    disabled={disabled || loading} aria-busy={loading || props['aria-busy']}&gt;{children}&lt;/button&gt;
+}</pre></div>
+ <div class="card" style="padding:12px 14px"><div class="h5">3 · Bộ linh kiện <code>components/ui</code></div><table class="tbl" style="font-size:12.5px"><tr><td><b>primitives</b></td><td>Button, IconButton, Input, Textarea, Checkbox, Badge, Icon</td></tr><tr><td><b>form</b></td><td>FormField, PasswordInput, Select</td></tr><tr><td><b>overlay</b></td><td>Dialog, Popover, ContextMenu, Toast</td></tr><tr><td><b>feedback</b></td><td>Alert, EmptyState, Skeleton</td></tr><tr><td><b>data-display</b></td><td>Tabs, Pagination</td></tr><tr><td><b>layout · brand</b></td><td>Panel, FullPageStatus · BrandLockup</td></tr></table><div style="font-size:12.5px;line-height:1.55;margin-top:10px">Font <b>Plus Jakarta Sans</b>. Home 3 cột, từ 960 px trở xuống còn 1 cột.<br><b>Còn dở:</b> màn hình cũ vẫn dùng <code>ui/controls.tsx</code>; rule <code>design-system-migration</code> ở mức cảnh báo.</div></div>
+</div></div>
+  <div class="foot"><span>Nguồn: src/styles/tokens.css:9-14, 98-119, 243-246 · src/components/ui/README.md · src/styles/workbench/workbench.css:1040-1046</span><span class="pg"></span></div>
 </section>
 
 <!-- ========== 16 · TEST BE ========== -->
-<section class="slide" style="padding-top:24px" data-notes="Kim tự tháp 9 tầng kiểm thử. Bốn tầng chức năng đều đạt 100%. Bảng k6 có cặp A/B cùng 50 VU, 5 phút: trước tối ưu p95 toàn bộ 13,09 s, data-view 20,68 s vì GET charts quét lại 50 000 dòng cho từng cột; sau batch query + LRU cache 60 giây p95 còn 372 ms, nhanh hơn 35 lần, throughput 13,9 lên 127,7 request/giây. Lần đo load này nới throttler để đo đúng service. Kịch bản còn rớt là stress 80 VU: read_records p95 3,3 s, vượt ngưỡng 2 s. Benchmark AI ở slide sau.">
-  <div class="kicker">15 · Kết quả test Backend — 9 tầng</div>
-  <h1 style="font-size:26px;margin-bottom:10px">Chức năng <em>đạt 100%</em> · cache biểu đồ giảm p95 tải 50 VU <em>35×</em> · stress 80 VU <em>còn rớt</em></h1>
+<section class="slide" style="padding-top:24px" data-notes="Kim tự tháp 9 tầng kiểm thử. Số ca test đo lại ngày 29/11 trên code đã làm phẳng: unit và E2E đạt hết; integration đạt 193 trên 196, ba ca cascade-delete fail từ trước khi làm phẳng, đều thuộc nhóm R2 lỗi rồi chạy lại. Bảng k6 có cặp A/B cùng 50 VU, 5 phút: trước tối ưu p95 toàn bộ 13,09 s, data-view 20,68 s vì GET charts quét lại 50 000 dòng cho từng cột; sau batch query + LRU cache 60 giây p95 còn 372 ms, nhanh hơn 35 lần, throughput 13,9 lên 127,7 request/giây. Lần đo load này nới throttler để đo đúng service. Kịch bản còn rớt là stress 80 VU: read_records p95 3,3 s, vượt ngưỡng 2 s. Benchmark AI ở slide sau.">
+  <div class="kicker">22 · Kết quả test Backend — 9 tầng</div>
+  <h1 style="font-size:26px;margin-bottom:10px">Unit, E2E <em>100%</em> · integration <em>193/196</em> · cache giảm p95 50 VU <em>35×</em> · 80 VU <em>còn rớt</em></h1>
   <div class="kpis" style="grid-template-columns:repeat(6,1fr)">
-    <div class="card kpi good"><div class="l">Tầng 1–3 · Unit</div><div class="v">1 090<small> / 1 092</small></div><div class="d"><code>pnpm test:unit</code></div></div>
-    <div class="card kpi good"><div class="l">Tầng 6 · Kiến trúc</div><div class="v">23<small> / 23</small></div><div class="d">5 suite · ranh giới tầng, module</div></div>
-    <div class="card kpi good"><div class="l">Tầng 4 · Integration</div><div class="v">138<small> / 138</small></div><div class="d">7 suite · Mongo replica set + S3</div></div>
-    <div class="card kpi good"><div class="l">Tầng 5–7 · E2E</div><div class="v">94<small> / 94</small></div><div class="d">12 suite · + security: guard, Zod, quyền</div></div>
+    <div class="card kpi good"><div class="l">Tầng 1–3 · Unit</div><div class="v">1 282<small> / 1 282</small></div><div class="d">84 suite · đã gồm kiến trúc</div></div>
+    <div class="card kpi good"><div class="l">Tầng 6 · Kiến trúc</div><div class="v">64<small> / 64</small></div><div class="d">9 suite, nằm trong unit</div></div>
+    <div class="card kpi mid"><div class="l">Tầng 4 · Integration</div><div class="v">193<small> / 196</small></div><div class="d">9 suite · 3 ca cascade fail</div></div>
+    <div class="card kpi good"><div class="l">Tầng 5–7 · E2E</div><div class="v">103<small> / 103</small></div><div class="d">13 suite · + security: guard, Zod, quyền</div></div>
     <div class="card kpi mid"><div class="l">Tầng 8 · k6</div><div class="v">5<small> / 6 lượt đạt</small></div><div class="d">1 → 80 VU · stress 80 VU còn rớt ngưỡng</div></div>
     <div class="card kpi mid"><div class="l">Tầng 9 · AI</div><div class="v">4<small> / 5 model</small></div><div class="d">chưa model nào đạt đủ 9 ngưỡng · slide sau</div></div>
   </div>
@@ -695,17 +864,17 @@ svg.wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
     </div>
   </div>
   <div class="concl">
-    <div class="g"><span class="ct">Chức năng đúng</span>Unit, kiến trúc, integration, E2E + bảo mật đều đạt 100% — phân quyền và validate chặn đúng qua HTTP thật.</div>
+    <div class="g"><span class="ct">Chức năng (đo 29/11)</span>Unit và E2E đạt 100%. Integration còn <b>3 ca fail</b>: nhóm R2 lỗi rồi chạy lại (<code>cascade-delete</code>), có từ trước khi làm phẳng.</div>
     <div class="g"><span class="ct">Tải đạt ngưỡng</span>5 VU: p95 đọc dữ liệu 44 ms (ngưỡng 1 s). Phân tích 50 000 dòng 1,60 s (ngưỡng 8 s). 50 VU: p95 data-view <b>383 ms</b> (ngưỡng 2 s).</div>
     <div class="g"><span class="ct">Đã tối ưu có đo</span>Batch query + LRU cache biểu đồ (50 VU): p95 <b>13,09 s → 372 ms</b> (35×), throughput <b>13,9 → 127,7 req/s</b>; threshold FAIL → PASS.</div>
     <div class="r"><span class="ct">Stress 80 VU chưa đạt</span><code>read_records</code> p95 <b>3,30 s</b> &gt; 2 s khi 50 VU đọc + 20 VU upload 10 MB cùng lúc; 242 lượt upload lỗi phía k6.</div>
   </div>
-  <div class="foot"><span>Nguồn: test-pyramid-report-2026-11-26.md · test-results/k6/*-20261126-*.txt + *-stats.csv (load: -baseline / -cached, throttler nới khi đo) · smoke, analysis-latency: 25/11 · commit ecb5816</span><span class="pg"></span></div>
+  <div class="foot"><span>Nguồn: unit / integration / E2E chạy lại 29/11 · k6: test-pyramid-report-2026-11-26.md, test-results/k6/ (load: throttler nới khi đo; smoke, analysis-latency: 25/11)</span><span class="pg"></span></div>
 </section>
 
 <!-- ========== 17 · TEST AI ========== -->
 <section class="slide" data-notes="5 model chạy cục bộ qua Ollama, chấm 9 chỉ số có trọng số trên 20 mẫu vàng. Bảng bên trái: ô xanh là đạt ngưỡng, đỏ là rớt. Điểm tổng là tổng trọng số các chỉ số đạt. Model nào rớt dù chỉ một ngưỡng tuyệt đối thì chưa được chọn.">
-  <div class="kicker">16 · Kết quả test AI</div>
+  <div class="kicker">23 · Kết quả test AI</div>
   <h1>So sánh <em>5 model cục bộ</em> bằng <em>9 chỉ số có trọng số</em></h1>
   <div class="body"><div class="aigrid">
     <div class="card chart"><h4>9 chỉ số × 5 model</h4><div class="sub">ô <b style="color:var(--green)">xanh</b> = đạt ngưỡng · <b style="color:var(--red)">đỏ</b> = rớt · W = trọng số</div><table class="tbl aih" id="aitbl"></table>
@@ -723,19 +892,37 @@ svg.wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
   <div class="foot"><span>Nguồn: docs/test-reports/benchmark-M1…M5-2026-11-25.json · ngưỡng + trọng số: scripts/benchmark/models.ts · Ollama Q4_K_M, máy dev 30 GB RAM</span><span class="pg"></span></div>
 </section>
 
+<!-- ========== FE · test ========== -->
+<section class="slide fe" data-notes="Vitest và TypeScript chạy lại ngày 29 tháng 11. Một ca và hai file fail đều do thiếu file mốc trong thư mục .agents không có trong repo. Lighthouse là số nhóm frontend đo, chúng em chưa đo lại. Backend đã có Socket.IO nhưng frontend chưa có client nên đang hỏi trạng thái mỗi 2 giây.">
+  <div class="kicker">24 · Kết quả test Frontend</div>
+  <h1>Frontend: Vitest <em>1 010 / 1 011</em> · màn 3D <em>chậm nhất</em> · <em>chưa nối</em> realtime</h1>
+  <div class="body"><div class="kpis" style="grid-template-columns:repeat(5,1fr)">
+ <div class="card kpi mid"><div class="l">Vitest · ca</div><div class="v">1 010<small> / 1 011</small></div><div class="d">chạy lại 29/11</div></div>
+ <div class="card kpi mid"><div class="l">Vitest · file</div><div class="v">84<small> / 87</small></div><div class="d">3 file thiếu dữ liệu mốc <code>.agents</code></div></div>
+ <div class="card kpi good"><div class="l">TypeScript strict</div><div class="v">0<small> lỗi</small></div><div class="d"><code>tsc -b</code> · 29/11</div></div>
+ <div class="card kpi mid"><div class="l">ESLint</div><div class="v">8<small> lỗi</small></div><div class="d">336 cảnh báo · 0 lỗi phân tầng</div></div>
+ <div class="card kpi mid"><div class="l">Playwright E2E</div><div class="v">14<small> ca · 10 file</small></div><div class="d">có kịch bản, lần này chưa chạy lại</div></div>
+</div>
+<div style="display:grid;grid-template-columns:1fr 1.1fr;gap:14px;margin-top:12px">
+ <div class="card" style="padding:12px 14px"><div class="h5">Lighthouse Performance (nhóm FE đo, chưa đo lại)</div><div style="display:grid;grid-template-columns:150px 1fr 60px;gap:10px;align-items:center;margin:22px 0;font-size:15px"><span><b>Đăng nhập</b><br><span style="font-size:11px;color:var(--muted)">LCP 0,8 s</span></span><div style="height:16px;background:#EADDBF;border-radius:8px;overflow:hidden"><div style="height:100%;width:90%;background:var(--green)"></div></div><b style="text-align:right">90</b></div><div style="display:grid;grid-template-columns:150px 1fr 60px;gap:10px;align-items:center;margin:22px 0;font-size:15px"><span><b>Processing</b><br><span style="font-size:11px;color:var(--muted)">LCP 1,8 s</span></span><div style="height:16px;background:#EADDBF;border-radius:8px;overflow:hidden"><div style="height:100%;width:89%;background:var(--green)"></div></div><b style="text-align:right">89</b></div><div style="display:grid;grid-template-columns:150px 1fr 60px;gap:10px;align-items:center;margin:22px 0;font-size:15px"><span><b>Management</b><br><span style="font-size:11px;color:var(--muted)">LCP 1,9 s</span></span><div style="height:16px;background:#EADDBF;border-radius:8px;overflow:hidden"><div style="height:100%;width:88%;background:var(--green)"></div></div><b style="text-align:right">88</b></div><div style="display:grid;grid-template-columns:150px 1fr 60px;gap:10px;align-items:center;margin:22px 0;font-size:15px"><span><b>Project · 3D</b><br><span style="font-size:11px;color:var(--muted)">LCP 2,7 s</span></span><div style="height:16px;background:#EADDBF;border-radius:8px;overflow:hidden"><div style="height:100%;width:60%;background:var(--amber)"></div></div><b style="text-align:right">60</b></div><div style="font-size:11.5px;color:var(--muted);margin-top:6px">Accessibility, Best Practices, SEO của cả 4 màn: 100 (theo slide nhóm FE).</div></div>
+ <div class="card cons" style="padding:12px 14px"><div class="h5">Giới hạn đã biết</div><ul class="dash" style="font-size:16px;line-height:1.6;margin:0"><li><b>Chưa nối realtime:</b> backend có Socket.IO, FE chưa có client; kết quả AI phải hỏi lại mỗi 2 s</li><li><b>Màn 3D nặng:</b> Lighthouse 60, thấp nhất trong 4 màn</li><li><b>TanStack Query mới dùng để dọn cache</b> khi đổi phiên, chưa có <code>useQuery</code></li><li><b>Một số test phụ thuộc file ngoài repo</b> nên máy khác chạy sẽ fail</li><li><b>Thư mục <code>sync/</code></b> chưa có code</li></ul></div>
+</div></div>
+  <div class="foot"><span>Nguồn: npx vitest run, tsc -b, eslint . trong src/frontend (29/11, commit 92bb2df) · Lighthouse: docs/frontend-handover/presentation (1), slide 38</span><span class="pg"></span></div>
+</section>
+
 <!-- ========== 18 · ƯU NHƯỢC ========== -->
 <section class="slide" data-notes="Phần lõi chắc chắn. Mỗi nhược điểm đã chỉ ra được trong code và có hướng sửa.">
-  <div class="kicker">17 · Ưu & nhược điểm</div>
+  <div class="kicker">25 · Ưu & nhược điểm</div>
   <h1>CORE <em>chắc chắn</em> · điểm yếu <em>đã biết</em> và chỉ ra được trong code</h1>
   <div class="body"><div class="pc">
     <div class="card"><h3>Ưu điểm</h3><ul class="dash">
-      <li>Kiến trúc <b>tách lớp</b>, ranh giới được <b>lint + test kiến trúc</b> kiểm tự động<small>CA1/CA2/MM2 mức error, cấm any</small></li>
+      <li><b>13 module cùng một cấu trúc phẳng</b>, ranh giới được <b>lint + test kiến trúc</b> kiểm tự động<small>CA1/CA2/MM2 mức error, cấm any · ADR-0003</small></li>
       <li>AI <b>chạy cục bộ</b> + <b>grounding ±0,01</b> chống bịa số<small>dữ liệu không rời máy chủ, chỉ gửi mẫu đã che PII</small></li>
       <li>Phiên an toàn: <b>refresh rotation</b> + <b>phát hiện tái sử dụng</b><small>refresh lưu SHA-256, bcrypt 12 vòng</small></li>
       <li>Upload <b>streaming</b>, phân tích <b>50 000 dòng ≈ 1,6 s</b><small>đo bằng k6 analysis-latency</small></li>
       <li>Ghi nhiều collection <b>trong transaction</b>, lỗi thì rollback<small>integration test rollback transaction 5/5 đạt</small></li>
       <li>Kiểm thử <b>5 tầng</b>, E2E chạy trên app <b>đóng gói Docker</b></li>
-      <li>Tối ưu <b>data-view có đo A/B</b>: batch query + LRU cache<small>p95 13,09 s → 350 ms (37×), throughput 9,4×</small></li>
+      <li>Tối ưu <b>data-view có đo A/B</b>: batch query + LRU cache<small>p95 13,09 s → 372 ms (35×), throughput 9,2×</small></li>
     </ul></div>
     <div class="card cons"><h3>Nhược điểm & hướng sửa</h3><ul class="dash">
       <li>Stress <b>80 VU chưa đạt</b>: <code>read_records</code> p95 <b>3,30 s</b> &gt; ngưỡng 2 s<small>đo lại 26/11 — 50 VU đọc + 20 VU upload 10 MB cùng lúc; upload 10 MB còn bị timeout của k6</small></li>
@@ -743,15 +930,17 @@ svg.wires{position:absolute;left:0;top:0;overflow:visible;pointer-events:none}
       <li>OTP sinh bằng <code>Math.random()</code><small>đổi sang crypto.randomInt</small></li>
       <li><code>NotificationsService.dispatch</code> <b>chưa có nơi gọi</b><small>nối subscriber từ domain event</small></li>
       <li>Domain event của entity <b>chưa phát</b></li>
-      <li><b>DQ-05 chưa làm</b>; branch coverage <b>44,6%</b></li>
+      <li><b>DQ-05 chưa làm</b>; branch coverage <b>44,6%</b> (đo 25/11)</li>
+      <li>3 ca integration <code>cascade-delete</code> <b>chưa đạt</b><small>nhóm ca R2 lỗi rồi chạy lại</small></li>
+      <li><code>analysis.service.ts</code> <b>1 183 dòng</b>; 4 chỗ còn ghi qua repository của module khác<small>auth→users · feedback→analysis · issues→notifications · notifications→users</small></li>
     </ul></div>
   </div></div>
-  <div class="foot"><span>Nguồn: be-facts.md §17 (mục 6, 7, 17, 18, 19) · docs/test-reports/test-pyramid-report-2026-11-26.md §8 (đo lại 26/11, không sửa code)</span><span class="pg"></span></div>
+  <div class="foot"><span>Nguồn: be-facts.md §17 (mục 6, 7, 17, 18, 19) · docs/test-reports/test-pyramid-report-2026-11-26.md §8 (đo lại 26/11) · ADR-0003</span><span class="pg"></span></div>
 </section>
 
 </div></div>
 <div id="notes"></div>
-<div id="hud"><button id="bPrev">◀</button><span id="cnt">1/18</span><button id="bNext">▶</button><button id="bNotes">N</button><button id="bFull">⛶</button></div>
+<div id="hud"><button id="bPrev">◀</button><span id="cnt">1/26</span><button id="bNext">▶</button><button id="bNotes">N</button><button id="bFull">⛶</button></div>
 
 <script>
 (function(){
@@ -781,7 +970,8 @@ const AG=[['01','Bài toán',[['Bối cảnh',2],['Yêu cầu chức năng',3],[
  ['02','Thiết kế hệ thống',[['Flow hệ thống',6],['Kiến trúc',7],['Modules',8]]],
  ['03','API & dữ liệu',[['8 nguyên tắc API',9],['Danh sách API',10],['Schema ERD',11]]],
  ['04','Kỹ thuật',[['Kỹ thuật',12],['Framework',13],['Exception',14],['Luồng "Chạy phân tích"',15]]],
- ['05','Đánh giá',[['Kết quả test Backend',16],['Kết quả test AI',17],['Ưu & nhược điểm',18]]]];
+ ['05','Frontend',[['Kiến trúc',16],['Thư mục',17],['Phiên đăng nhập',18],['Luồng nghiệp vụ',19],['Data View',20],['Hợp đồng API',21],['Giao diện',22]]],
+ ['06','Đánh giá',[['Test Backend',23],['Test AI',24],['Test Frontend',25],['Ưu & nhược điểm',26]]]];
 $('#agenda').innerHTML=AG.map(g=>`<div class="g"><h4><span>${g[0]}</span>${g[1]}</h4>${g[2].map(i=>`<div class="it" data-go="${i[1]}">${i[0]}<i>${String(i[1]).padStart(2,'0')}</i></div>`).join('')}</div>`).join('');
 $$('#agenda .it').forEach(d=>d.onclick=()=>go(+d.dataset.go-1));
 
@@ -879,60 +1069,44 @@ function exStep(i){
 $$('#steps .st').forEach(d=>d.onclick=()=>exStep(+d.dataset.i));exStep(2);
 
 /* ===== 7 · modules tiles / 8 · tree ===== */
+// [module, mô tả, số route, [[vai trò, file]], mô tả ngắn, số file .ts]
 const MODS=[
- ['analysis','h','DQ-01..04, tương quan, VIF, AI job, Tổng kết, PDF','9',[['presentation/','controllers · dtos'],['application/','commands · queries · services (<b>AiWorker</b>, <b>RagFewShot</b>) · report-worker'],['domain/','<b>dq</b> · <b>correlation</b> · <b>vif</b> · <b>ai-grounding</b> · pii-mask · stats · suspicion (.util)'],['infrastructure/','ai (<b>Ollama/vLLM adapter</b>, RAM guard) · persistence'],['assets/fonts/','DejaVuSans (PDF tiếng Việt)']],'DQ · AI · PDF'],
- ['auth','h','đăng ký / đăng nhập, refresh xoay vòng, OTP, Google, phiên','13',[['presentation/','controllers · dtos · google-redirect.util'],['application/','commands · queries · security-alert.service'],['domain/','events · ports · value-objects (<b>auth-policy</b>, password-policy)'],['infrastructure/','auth (<b>JwtStrategy</b>) · security (<b>bcrypt</b>, Google OAuth)']],'JWT · OTP · Google'],
- ['datasets','h','upload CSV streaming, suy luận kiểu + PII','6',[['presentation/','controllers · responses'],['application/','commands (<b>ingest-stream</b>, cascade) · queries · services · policy-loaders'],['domain/','entities · events · ports · services · value-objects'],['infrastructure/','persistence (dataset, dataset-record)']],'upload CSV'],
- ['issues','h','báo sự cố + tệp đính kèm, admin đổi trạng thái','9',[['presentation/','controllers · dtos'],['application/','commands · queries'],['domain/','entities · events · ports · value-objects'],['infrastructure/','persistence']],'báo sự cố'],
- ['projects','h','project, thành viên owner / member / viewer, chuyển chủ','12',[['presentation/','controllers · dtos · responses'],['application/','commands · queries · policy-loaders'],['domain/','entities · events · ports · value-objects'],['infrastructure/','adapters · persistence']],'project · vai trò'],
- ['users','h','hồ sơ, xoá mềm, admin xem user','5',[['presentation/','controllers · dtos · responses'],['application/','commands · queries · services'],['domain/','entities · events · ports · value-objects'],['infrastructure/','persistence']],'hồ sơ · admin'],
- ['workspaces','h','workspace, thành viên, quota dung lượng','10',[['presentation/','controllers · dtos · responses'],['application/','commands · queries · policy-loaders'],['domain/','entities · events · ports · value-objects'],['infrastructure/','adapters · persistence']],'workspace · quota'],
- ['data-view','s','lưới dữ liệu keyset, lọc / sắp xếp, thống kê cột, biểu đồ','4',[['','controller · service · chart.schema · types · utils']],'lưới dữ liệu'],
- ['feedback','s','phản hồi phát hiện → kho few-shot RAG','7',[['','controller · service · repository · finding-feedback.schema · mapper · types · utils']],'phản hồi → RAG'],
- ['notifications','s','thông báo trong app, email, ntfy, tuỳ chọn','5',[['','controller · service · repository · schema · mapper · email.mapper']],'thông báo'],
- ['overview','s','số liệu tổng quan theo user / workspace','2',[['','controller · service · types']],'tổng quan'],
- ['realtime','s','kênh đẩy trạng thái cho client','—',[['','gateway · service · auth.service · revocation.subscriber · transport']],'trạng thái'],
- ['audit','s','ghi audit log (best-effort, không controller)','0',[['','service · repository · schema · types']],'audit log'],
+ ["analysis", "DQ-01..04, tương quan, VIF, AI job, Tổng kết, PDF", "9", [["cổng vào", "analysis.controller · report.controller · summary.controller"], ["nghiệp vụ", "ai-worker.service · analysis-job-policy.loader · analysis-notifier.service · analysis-report.service · analysis-run-policy.loader · analysis.service · analysis.utils · rag-few-shot.service · report-worker.service"], ["thuần", "ai-grounding.util · analysis-limit.util · analysis.types · column-role.util · correlation.util · date-parse.util · dq.util · impact.util · input-fingerprint.util · pdf-builder.util · pii-mask.util · rag-few-shot.util · report-content.util · stats.util · suspicion.util · top-n.util · vif.util"], ["hạ tầng", "ai-job.schema · analysis-result.schema · analysis-run.schema · analysis.mapper · analysis.repository · cell-evidence.schema · few-shot-example.schema · local-inference.adapter · project-save.schema · report-job.schema · system-resource-guard.adapter"], ["assets/fonts/", "DejaVuSans (PDF tiếng Việt)"]], "DQ · AI · PDF", 42],
+ ["auth", "đăng ký / đăng nhập, refresh xoay vòng, OTP, Google, phiên", "13", [["cổng vào", "auth-swagger.responses · auth.controller"], ["nghiệp vụ", "admin-bootstrap.service · auth.service · security-alert.service"], ["thuần", "auth.types · google-redirect.util"], ["hạ tầng", "bcrypt-hasher.adapter · env-auth-session-policy.adapter · google-oauth.adapter · jwt-issuer.adapter · jwt.strategy · users-auth-lookup.adapter · users-auth-session.adapter"]], "JWT · OTP · Google", 16],
+ ["datasets", "upload CSV streaming, suy luận kiểu + PII", "6", [["cổng vào", "dataset.response · datasets.controller"], ["nghiệp vụ", "cascade-dataset-event.subscriber · dataset-finding.service · dataset-policy.loader · datasets.service · datasets.utils · schema-inference.service"], ["thuần", "csv-delimiter.util · datasets.types · finding.util · pii-heuristic.util · value-coercion.util"], ["hạ tầng", "dataset-record.schema · dataset.mapper · dataset.schema · datasets.repository · record-query.repository"]], "upload CSV", 20],
+ ["issues", "báo sự cố + tệp đính kèm, admin đổi trạng thái", "9", [["cổng vào", "issues.controller"], ["nghiệp vụ", "issues.service · issues.utils"], ["thuần", "issues.types"], ["hạ tầng", "issue-report.schema · issue.mapper · issues.repository"]], "báo sự cố", 9],
+ ["projects", "project, thành viên owner / member / viewer, chuyển chủ", "12", [["cổng vào", "project.response · projects.controller"], ["nghiệp vụ", "cascade-project-event.subscriber · project-policy.loader · project-scope-policy.loader · projects.service · projects.utils · workspace-scope-policy.loader"], ["thuần", "projects.types"], ["hạ tầng", "project-access.adapter · project-context.adapter · project.mapper · project.schema · projects.repository"]], "project · vai trò", 16],
+ ["users", "hồ sơ, xoá mềm, admin xem user", "5", [["cổng vào", "admin-users.controller · user.response · users.controller"], ["nghiệp vụ", "user-access-revocation.service · users.service"], ["thuần", "users.types"], ["hạ tầng", "user-session.schema · user.mapper · user.schema · users.repository"]], "hồ sơ · admin", 12],
+ ["workspaces", "workspace, thành viên, quota dung lượng", "10", [["cổng vào", "workspace.response · workspaces.controller"], ["nghiệp vụ", "workspace-policy.loader · workspaces.service · workspaces.utils"], ["thuần", "workspaces.types"], ["hạ tầng", "workspace-access.adapter · workspace-context.adapter · workspace.mapper · workspace.schema · workspaces.repository"]], "workspace · quota", 13],
+ ["data-view", "lưới dữ liệu keyset, lọc / sắp xếp, thống kê cột, biểu đồ", "4", [["cổng vào", "data-view.controller"], ["nghiệp vụ", "data-view.service · data-view.utils"], ["thuần", "data-view.chart.schema · data-view.types"]], "lưới dữ liệu", 7],
+ ["feedback", "phản hồi phát hiện → kho few-shot RAG", "7", [["cổng vào", "feedback.controller"], ["nghiệp vụ", "feedback.service · feedback.utils"], ["thuần", "feedback-example-template · feedback.types"], ["hạ tầng", "feedback.mapper · feedback.repository · finding-feedback.schema"]], "phản hồi → RAG", 10],
+ ["notifications", "thông báo trong app, email, ntfy, tuỳ chọn", "5", [["cổng vào", "notifications.controller"], ["nghiệp vụ", "notifications.service · notifications.utils"], ["thuần", "notification-dispatch.util · notification-email.mapper · notifications.types"], ["hạ tầng", "notification.mapper · notifications.repository · notifications.schema"]], "thông báo", 11],
+ ["overview", "số liệu tổng quan theo user / workspace", "2", [["cổng vào", "overview.controller"], ["nghiệp vụ", "overview.service"], ["thuần", "overview.types"]], "tổng quan", 5],
+ ["realtime", "kênh đẩy trạng thái cho client", "socket", [["cổng vào", "realtime.gateway"], ["nghiệp vụ", "realtime-auth.service · realtime-revocation.subscriber · realtime.service"], ["hạ tầng", "realtime.transport · socket-io-realtime.transport"]], "trạng thái", 8],
+ ["audit", "ghi audit log (best-effort, không controller)", "0", [["nghiệp vụ", "audit.service"], ["thuần", "audit.types"], ["hạ tầng", "audit.repository · audit.schema"]], "audit log", 6],
 ];
-$('#mgrid').innerHTML=MODS.map(m=>`<div class="mtile ${m[1]==='h'?'hex':'simple'}">${m[0]}<small>${m[5]}</small><span class="door">index.ts</span></div>`).join('');
+$('#mgrid').innerHTML=MODS.map(m=>`<div class="mtile flat">${m[0]}<small>${m[4]}</small><span class="door">index.ts</span></div>`).join('');
 $('#tree').innerHTML='<div style="font-weight:600;margin-bottom:4px;color:var(--ink)">src/backend/src/modules/ <span style="font-family:Be Vietnam Pro;font-weight:400;color:var(--muted);font-size:11.5px">— bấm để mở</span></div>'+
- MODS.map((m,i)=>`<details${i===0?' open':''}><summary><span class="car">▸</span><span class="mname">${m[0]}/</span><span class="t ${m[1]}">${m[1]==='h'?'HEX':'SIMPLE'}</span><span class="fn">${m[2]}</span><span class="rc">${m[3]}${/\d/.test(m[3])?' route':''}</span></summary><div class="sub">${m[4].map(s=>`<div>${s[0]?`<b>${s[0]}</b> `:''}${s[1]}</div>`).join('')}</div></details>`).join('')+
+ MODS.map((m,i)=>`<details${m[0]==='datasets'?' open':''}><summary><span class="car">▸</span><span class="mname">${m[0]}/</span><span class="t f">${m[5]} file</span><span class="fn">${m[1]}</span><span class="rc">${m[2]}${/\d/.test(m[2])?' route':''}</span></summary><div class="sub">${m[3].map(s=>`<div><b>${s[0]}</b> ${s[1]}</div>`).join('')}</div></details>`).join('')+
  '<div style="margin-top:6px;font-size:11px;color:var(--muted);font-family:Be Vietnam Pro">Mỗi module đều có <code>index.ts</code> (public contract) · <code>*.module.ts</code> · <code>README.md</code></div>';
 $$('#tree details').forEach(d=>d.addEventListener('toggle',()=>{if(d.open)$$('#tree details').forEach(o=>{if(o!==d)o.open=false;});}));
-const SIMPLE_BOX=[['HTTP','7 route · chỉ JWT',0,'#EFE3C2','#1C2540'],['feedback.controller.ts','nhận request, validate Zod',1,'#DCE7F6','#2F6DB5'],['feedback.service.ts','kiểm quyền project · lưu · promote few-shot',2,'#1C2540','#fff'],['feedback.repository.ts','truy vấn Mongo, phân trang cursor',3,'#F1E4C4','#7A5A12'],['finding-feedback.schema.ts','Mongoose · TTL 365 ngày',4,'#F1E4C4','#7A5A12']];
-const SIDE_BOX=[['feedback.types.ts','entity nhẹ + port + event',88],['feedback.mapper.ts','document ↔ entity',140],['index.ts','export cho module khác',192]];
+const FLAT_BOX=[['HTTP','6 route · JWT + PoliciesGuard',0,'#EFE3C2','#1C2540'],['datasets.controller.ts','nhận request, đọc luồng file, gọi service',1,'#DCE7F6','#2F6DB5'],['datasets.service.ts','ingestDatasetStream · cascade · download',2,'#1C2540','#fff'],['datasets.repository.ts','cài DATASET_REPOSITORY_PORT bằng Mongoose',3,'#F1E4C4','#7A5A12'],['dataset.schema.ts','schema + index MongoDB',4,'#F1E4C4','#7A5A12']];
+const SIDE_BOX=[['datasets.types.ts','entity + port + token',88],['dataset.mapper.ts','document ↔ entity',192],['index.ts','cửa duy nhất ra ngoài',36]];
+const DIFF=[['File .ts trong 13 module','309','175'],['Dòng code trong 13 module','31 705','29 077'],['File của 7 module chia tầng cũ','262','128'],['Use case của 7 module đó','87 handler','8 service'],['Cấu trúc','2 khuôn','1 khuôn'],['Route','84 / 84','84 / 84'],['Unit (kể cả kiến trúc)','1282 đạt, 1 bỏ qua','1282 đạt'],['E2E','103 / 103','103 / 103'],['Integration','193 / 196','193 / 196']];
 const ARCH={
- hex:`<svg width="100%" height="300" viewBox="0 0 480 310">
-   <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#C2571F"/></marker></defs>
-   <path d="M240 5 A230 150 0 0 0 240 305 Z" fill="#DCE7F6" stroke="#1C2540" stroke-width="2"/>
-   <path d="M240 5 A230 150 0 0 1 240 305 Z" fill="#F1E4C4" stroke="#1C2540" stroke-width="2"/>
-   <circle cx="240" cy="155" r="100" fill="#FFF8E6" stroke="#1C2540" stroke-width="2"/>
-   <circle cx="240" cy="155" r="55" fill="#1C2540"/>
-   <text x="240" y="152" text-anchor="middle" font-size="16" font-weight="800" fill="#F3E6C3">domain</text>
-   <text x="240" y="170" text-anchor="middle" font-size="10" fill="#E9DCC0">entity · port · VO</text>
-   <text x="240" y="76" text-anchor="middle" font-size="13" font-weight="700" fill="#1C2540">application/</text>
-   <text x="240" y="92" text-anchor="middle" font-size="10" fill="#6B6A66">commands · queries</text>
-   <text x="76" y="150" text-anchor="middle" font-size="12.5" font-weight="700" fill="#2F6DB5">presentation/</text>
-   <text x="76" y="166" text-anchor="middle" font-size="10" fill="#2F6DB5">controller · dto</text>
-   <text x="76" y="182" text-anchor="middle" font-size="10" fill="#2F6DB5">(cổng vào)</text>
-   <text x="404" y="150" text-anchor="middle" font-size="12.5" font-weight="700" fill="#7A5A12">infrastructure/</text>
-   <text x="404" y="166" text-anchor="middle" font-size="10" fill="#7A5A12">Mongoose · S3 · Ollama</text>
-   <text x="404" y="182" text-anchor="middle" font-size="10" fill="#7A5A12">(cổng ra · adapter)</text>
-   <path d="M118 205 L 150 190" stroke="#C2571F" stroke-width="2.5" marker-end="url(#ah)"/><text x="40" y="220" font-size="10" fill="#C2571F" font-weight="700">HTTP vào</text>
-   <path d="M362 205 L 330 190" stroke="#C2571F" stroke-width="2.5" marker-end="url(#ah)"/><text x="440" y="220" text-anchor="end" font-size="10" fill="#C2571F" font-weight="700">implements port</text>
- </svg>
- <div style="font-size:12.5px;line-height:1.55"><code>DatasetsController</code> → <code>IngestDatasetStreamHandler</code> → port <code>DatasetRepositoryPort</code> ← adapter Mongoose.<br><b>Mọi phụ thuộc hướng vào domain</b> → đổi DB / storage / AI engine không đụng nghiệp vụ.</div>`,
- simple:`<svg width="100%" height="300" viewBox="0 0 500 300">
-   <defs><marker id="as" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#C2571F"/></marker></defs>
+ flat:`<svg width="100%" height="300" viewBox="0 0 500 300">
+   <defs><marker id="as" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0,0L10,5L0,10z" fill="#C2571F"/></marker></defs>
    <text x="10" y="22" font-size="11" font-weight="800" fill="#6B6A66" letter-spacing="1">1 HÀNG FILE PHẲNG — VẪN TÁCH VAI TRÒ</text>
-   ${SIMPLE_BOX.map(b=>{const y=36+b[2]*52;return `<rect x="10" y="${y}" width="300" height="40" rx="8" fill="${b[3]}" stroke="#1C2540" stroke-width="1.5"/><text x="22" y="${y+17}" font-size="12.5" font-weight="700" fill="${b[4]}" font-family="JetBrains Mono">${b[0]}</text><text x="22" y="${y+32}" font-size="10" fill="${b[4]}" opacity=".85">${b[1]}</text>${b[2]<4?`<path d="M160 ${y+40} L160 ${y+50}" stroke="#C2571F" stroke-width="2.5" marker-end="url(#as)"/>`:''}`;}).join('')}
+   ${FLAT_BOX.map(b=>{const y=36+b[2]*52;return `<rect x="10" y="${y}" width="300" height="40" rx="8" fill="${b[3]}" stroke="#1C2540" stroke-width="1.5"/><text x="22" y="${y+17}" font-size="12.5" font-weight="700" fill="${b[4]}" font-family="JetBrains Mono">${b[0]}</text><text x="22" y="${y+32}" font-size="10" fill="${b[4]}" opacity=".85">${b[1]}</text>${b[2]<4?`<path d="M160 ${y+40} L160 ${y+50}" stroke="#C2571F" stroke-width="2.5" marker-end="url(#as)"/>`:''}`;}).join('')}
    ${SIDE_BOX.map(b=>`<rect x="340" y="${b[2]}" width="150" height="40" rx="8" fill="#FFFCF5" stroke="#1C2540" stroke-dasharray="4 3"/><text x="350" y="${b[2]+17}" font-size="11" font-weight="700" fill="#1C2540" font-family="JetBrains Mono">${b[0]}</text><text x="350" y="${b[2]+32}" font-size="9.5" fill="#6B6A66">${b[1]}</text>`).join('')}
-   <path d="M312 160 L 338 108" stroke="#8A8478" stroke-dasharray="3 3"/><path d="M312 212 L 338 160" stroke="#8A8478" stroke-dasharray="3 3"/>
+   <path d="M312 160 L 338 108" stroke="#8A8478" stroke-dasharray="3 3"/><path d="M312 212 L 338 212" stroke="#8A8478" stroke-dasharray="3 3"/>
  </svg>
- <div style="font-size:12.5px;line-height:1.55"><b>Khác Hexagonal:</b> không có thư mục tầng, không port/adapter riêng, ít file hơn. <b>Vẫn giống:</b> controller mỏng, nghiệp vụ ở service, truy cập DB qua repository, chỉ lộ ra ngoài qua <code>index.ts</code>.</div>`
+ <div style="font-size:12.5px;line-height:1.55">Service chỉ biết <b>port</b> trong <code>datasets.types.ts</code>; repository cài port đó, NestJS ghép lại trong <code>datasets.module.ts</code>.<br>Đổi DB / storage chỉ sửa file hạ tầng, <b>không đụng service</b>.</div>`,
+ diff:`<table class="tbl" style="font-size:13px"><tr><th></th><th>Trước</th><th>Sau (29/11)</th></tr>${DIFF.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td><b>${r[2]}</b></td></tr>`).join('')}</table>
+ <div style="font-size:12.5px;line-height:1.55;margin-top:10px"><b>Được:</b> một cấu trúc cho cả 13 module, lần theo code chỉ controller → service → repository.<br><b>Mất:</b> service lớn (<code>analysis.service.ts</code> 1 183 dòng), ranh giới tầng dựa vào hậu tố tên file.</div>`
 };
 function arch(k){$('#archview').innerHTML=ARCH[k];$$('[data-arch]').forEach(b=>b.classList.toggle('on',b.dataset.arch===k));}
-$$('[data-arch]').forEach(b=>b.onclick=()=>arch(b.dataset.arch));arch('hex');
+$$('[data-arch]').forEach(b=>b.onclick=()=>arch(b.dataset.arch));arch('flat');
 
 /* ===== 9 · 8 nguyên tắc (charts API) ===== */
 const P8=[
@@ -1059,22 +1233,22 @@ hooks[10]=()=>drawERD($('#erdtabs .btn.on')?.dataset.v||'Tổng quan');
 const TECH=[
  ['JWT','xác thực từng request','Xác thực mỗi request mà không cần tra phiên ở server',
   [['Đăng nhập','POST /auth/login, bcrypt so mật khẩu'],['Ký access token','{sub,email,role,sessionId}, hạn 15 phút'],['Gửi kèm request','Authorization: Bearer &lt;jwt&gt;'],['JwtStrategy kiểm','chữ ký + hạn + tra user trong DB'],['Cho qua hoặc chặn','user bị khoá / xoá mềm → 401']],
-  'Ký bằng <code>JWT_ACCESS_SECRET</code>, kiểm hạn nghiêm ngặt (<code>ignoreExpiration: false</code>). Mỗi request tra lại user nên khoá tài khoản có hiệu lực ngay.','auth.module.ts:40-50<br>login.handler.ts:69-74<br>jwt.strategy.ts:30-49','Access token <b>vẫn dùng được sau logout</b> tới khi hết hạn (JwtStrategy không kiểm sessionId).'],
+  'Ký bằng <code>JWT_ACCESS_SECRET</code>, kiểm hạn nghiêm ngặt (<code>ignoreExpiration: false</code>). Mỗi request tra lại user nên khoá tài khoản có hiệu lực ngay.','auth.module.ts:30-41<br>auth.service.ts:360-365<br>jwt.strategy.ts:25-44','Access token <b>vẫn dùng được sau logout</b> tới khi hết hạn (JwtStrategy không kiểm sessionId).'],
  ['SHA-256','không lưu bí mật dạng thô','Lộ database cũng không lấy được refresh token hay OTP',
   [['Sinh token','crypto.randomBytes(40) → chuỗi hex'],['Trả cho client','chỉ client giữ bản gốc'],['Băm','sha256(token)'],['Lưu DB','UserSession.refresh_token_hash, select:false'],['Khi refresh','băm token gửi lên rồi so với hash']],
-  'Refresh token <b>không phải JWT</b> mà là chuỗi ngẫu nhiên. OTP quên mật khẩu cũng chỉ lưu hash của <code>otp:{email}:{otp}</code>, hạn 10 phút, sai 3 lần thì huỷ.','login.handler.ts:54-55<br>auth-policy.vo.ts:19<br>forgot-password.handler.ts:86-88',null],
+  'Refresh token <b>không phải JWT</b> mà là chuỗi ngẫu nhiên. OTP quên mật khẩu cũng chỉ lưu hash của <code>otp:{email}:{otp}</code>, hạn 10 phút, sai 3 lần thì huỷ.','auth.service.ts:345-346<br>auth.types.ts:20<br>auth.service.ts:174-176, 492-501',null],
  ['Refresh rotation','chống token bị đánh cắp','Token bị lộ chỉ dùng được một lần, dùng lại là bị phát hiện',
   [['Refresh R1','POST /auth/refresh'],['Thu hồi R1','phiên cũ is_revoked = true'],['Cấp R2','phiên mới + access mới'],['R1 bị dùng lại','người giữ token cũ thử refresh'],['Thu hồi tất cả','mọi phiên + email cảnh báo + 401',1]],
-  'Mỗi lần refresh tạo phiên mới. Phát hiện token đã thu hồi bị dùng lại → coi như bị đánh cắp → <b>đăng xuất mọi thiết bị</b> và gửi email cảnh báo.','refresh-access-token.handler.ts:70-116',null],
+  'Mỗi lần refresh tạo phiên mới. Phát hiện token đã thu hồi bị dùng lại → coi như bị đánh cắp → <b>đăng xuất mọi thiết bị</b> và gửi email cảnh báo.','auth.service.ts:382-449',null],
  ['bcrypt','băm mật khẩu','Chống dò mật khẩu hàng loạt nếu lộ bảng users',
   [['Mật khẩu','8–100 ký tự'],['Salt ngẫu nhiên','mỗi user một salt'],['bcrypt 12 vòng','2¹² lần lặp, cố tình chậm'],['Lưu','password_hash, select:false'],['Đăng nhập','bcrypt.compare']],
-  'Số vòng cấu hình qua env (mặc định 12). Trường hash không bao giờ trả ra API nhờ <code>select:false</code>.','bcrypt-hasher.adapter.ts:11-17<br>password-policy.vo.ts:1-6',null],
+  'Số vòng cấu hình qua env (mặc định 12). Trường hash không bao giờ trả ra API nhờ <code>select:false</code>.','bcrypt-hasher.adapter.ts:10-18<br>auth.types.ts:37-43',null],
  ['CASL','phân quyền theo vai trò','Cùng là user nhưng quyền khác nhau trong từng workspace / project',
   [['User từ JWT','req.user {userId, role}'],['PolicyLoader','nạp vai trò thật trong project / workspace'],['Ability','can(Action, Subject)'],['@CheckPolicies','vd can(Execute, "Analysis")'],['Kết quả','cho qua hoặc 403']],
-  'Kết hợp <b>RBAC</b> (admin / analyst, owner / member / viewer) và <b>ABAC</b> (quyền theo tài nguyên cụ thể). E2E kiểm 26 ca theo OWASP: BOLA, BFLA, broken auth.','shared/interfaces/casl/<br>analysis.controller.ts:53-54',null],
+  'Kết hợp <b>RBAC</b> (admin / analyst, owner / member / viewer) và <b>ABAC</b> (quyền theo tài nguyên cụ thể). E2E kiểm 26 ca theo OWASP: BOLA, BFLA, broken auth.','shared/interfaces/casl/<br>analysis.controller.ts:69-70',null],
  ['ESLint ranh giới','giữ kiến trúc không bị phá dần','Kiến trúc được kiểm bằng máy chứ không chỉ bằng quy ước miệng',
-  [['Viết import','vd domain import mongoose'],['no-restricted-imports','CA1 / CA2 / MM2 mức error'],['Cấm any','@typescript-eslint/no-explicit-any'],['Test kiến trúc','pnpm test:arch — 5 file'],['Báo lỗi','phải sửa trước khi chấp nhận',1]],
-  'Ranh giới tầng (domain, application không import infra) và ranh giới module (chỉ qua <code>index.ts</code>) đều được kiểm tự động.','eslint.config.mjs:69, 100-219<br>test/unit/arch/',null],
+  [['Viết import','vd service import mongoose'],['no-restricted-imports','CA1 / CA2 / MM2 mức error'],['Cấm any','@typescript-eslint/no-explicit-any'],['Test kiến trúc','test/unit/arch — 9 file, 64 ca'],['Báo lỗi','phải sửa trước khi chấp nhận',1]],
+  'Ranh giới tầng (types/util và service không import hạ tầng, nhận ra bằng hậu tố file) và ranh giới module (chỉ qua <code>index.ts</code>) đều được kiểm tự động.','eslint.config.mjs:69, 112-192<br>test/unit/arch/',null],
 ];
 $('#vtabs').innerHTML=TECH.map((t,i)=>`<div class="vtab" data-t="${i}"><b>${t[0]}</b><span>${t[1]}</span></div>`).join('');
 function tech(i){const t=TECH[i];$$('#vtabs .vtab').forEach(b=>b.classList.toggle('on',+b.dataset.t===i));
@@ -1099,7 +1273,7 @@ const EC=[
     "details": { "maxConcurrency": 1, "activeCount": 1, "retryAfterSeconds": 5 },
     "timestamp": "2026-11-25T…Z", "path": "/api/v1/projects/6650…/analysis" } }`],
  ['413 · Dataset quá lớn','Dataset 60 000 dòng, vượt ngưỡng phân tích đồng bộ 50 000 dòng (ANALYSIS_MAX_ROWS).',
-  'assertAnalysisRowLimit() — analysis-limit.util.ts:59-66, gọi ở run-analysis.handler.ts:183',
+  'assertAnalysisRowLimit() — analysis-limit.util.ts:59-66, gọi ở analysis.service.ts:200',
   'Kiểm <b>trước khi đọc record</b> vào RAM, nên từ chối không tốn tài nguyên. Message tiếng Việt kèm số liệu cụ thể để người dùng biết phải làm gì.',
   `<span class="k">POST</span> /api/v1/projects/6650…/analysis   <span class="c">// dataset.row_count = 60000</span>
 
@@ -1110,7 +1284,7 @@ const EC=[
     "details": { "rowCount": 60000, "maxRows": 50000 },
     "timestamp": "2026-11-25T…Z", "path": "/api/v1/projects/6650…/analysis" } }`],
  ['401 · Tái sử dụng refresh token','Một refresh token đã bị xoay vòng (đã thu hồi) lại được gửi lên — dấu hiệu token bị đánh cắp.',
-  'RefreshAccessTokenHandler — refresh-access-token.handler.ts:99-116',
+  'AuthService.refreshAccessToken() — auth.service.ts:431-449',
   'Không chỉ trả lỗi: hệ thống <b>thu hồi mọi phiên</b> của user và <b>gửi email cảnh báo</b> trước khi ném <code>TokenInvalidError</code>.',
   `<span class="k">POST</span> /api/v1/auth/refresh
 { "refresh_token": "9f3c…(đã bị thu hồi)" }
@@ -1151,8 +1325,21 @@ const FE_T={n:'',c:[{n:'views',c:[{n:'processing',c:[{n:'project',c:[{n:'section
 const BE_T={n:'',c:[{n:'main.ts',id:'main',b:'bootstrap'},{n:'app.module.ts',id:'appmod',b:'APP_GUARD'},{n:'worker.ts'},
  {n:'shared',c:[{n:'interfaces',c:[{n:'middleware',c:[{n:'request-id.middleware.ts',id:'mw',b:'Middleware'}]},{n:'guards',c:[{n:'jwt-auth.guard.ts',id:'jwt',b:'Guard'},{n:'roles.guard.ts'}]},{n:'casl',c:[{n:'policies.guard.ts',id:'pol',b:'Guard'}]},
    {n:'interceptors',c:[{n:'logging.interceptor.ts',id:'log',b:'Interceptor'},{n:'transform.interceptor.ts',id:'tf',b:'Interceptor'}]},{n:'pipes',c:[{n:'zod-validation.pipe.ts',id:'zod',b:'Pipe'}]},{n:'filters',c:[{n:'all-exceptions.filter.ts'}]}]}]},
- {n:'modules',c:[{n:'analysis',c:[{n:'presentation',c:[{n:'controllers',c:[{n:'analysis.controller.ts',id:'ctrl',b:'Controller'}]}]},{n:'application',c:[{n:'commands',c:[{n:'run-analysis.handler.ts',id:'hdl',b:'Handler'}]},{n:'services',c:[{n:'ai-worker.service.ts',id:'wk',b:'Worker'}]}]},
-   {n:'infrastructure',c:[{n:'persistence',c:[{n:'analysis.repository.ts',id:'repo',b:'Repository'},{n:'analysis-run.schema.ts',id:'sch',b:'→ MongoDB'}]}]}]},{n:'datasets',c:[]},{n:'auth',c:[]}]}]};
+ {n:'modules',c:[{n:'analysis',c:[{n:'index.ts'},{n:'analysis.controller.ts',id:'ctrl',b:'Controller'},{n:'analysis.service.ts',id:'hdl',b:'Service'},{n:'analysis.types.ts'},{n:'analysis.repository.ts',id:'repo',b:'Repository'},{n:'analysis-run.schema.ts',id:'sch',b:'→ MongoDB'},{n:'ai-worker.service.ts',id:'wk',b:'Worker'}]},{n:'datasets',c:[]},{n:'auth',c:[]}]}]};
+// shortcut: đường dẫn tuyệt đối của máy trình bày; đổi REPO nếu chạy slide ở máy khác.
+const REPO='/home/billtran/Desktop/Project/AI-systems-support-detecting-and-handling-data-quality-issues/src/';
+const LINE={'live-analysis-panel.tsx':209,'analysis.service.ts':31,'analysis.controller.ts':62,'request-id.middleware.ts':6,'jwt-auth.guard.ts':14,'policies.guard.ts':76,'logging.interceptor.ts':20,'transform.interceptor.ts':19,'analysis.repository.ts':101,'analysis-run.schema.ts':32,'ai-worker.service.ts':78};
+// tên file → đường dẫn đầy đủ, lấy từ 2 cây thư mục của slide
+function paths(t,root){const out={};(function walk(n,acc){(n.c||[]).forEach(c=>{const p=[...acc,c.n];if(c.c)walk(c,p);else out[c.n]=root+p.join('/');});})(t,[]);return out;}
+// analysis.service.ts có ở cả FE và BE → ưu tiên theo làn của bước
+const FE_P=paths(FE_T,'frontend/src/'),BE_P=paths(BE_T,'backend/src/');
+const nameOf=id=>{for(const t of [FE_T,BE_T]){const p=pathTo(t,id);if(p)return p[p.length-1];}return null;};
+// mỗi "file:dòng" trong chữ file của bước → 1 nút / dòng; file đang sáng mà không ghi dòng → dòng mặc định LINE
+function srcLinks(s){const items=[],seen=new Set(),FPATH=['be','db','ai'].includes(s.l)?{...FE_P,...BE_P}:{...BE_P,...FE_P};
+ s.file.split('·').forEach(seg=>{const m=seg.trim().match(/([\w.-]+\.(?:tsx?|js)):?([\d,\s-]*)/);if(!m||!FPATH[m[1]])return;seen.add(m[1]);
+  const ls=m[2].split(',').map(x=>x.trim().split('-')[0]).filter(Boolean);items.push([m[1],ls.length?ls:[String(LINE[m[1]]||1)]]);});
+ (s.f.length?s.f:s.x||[]).map(nameOf).forEach(fn=>{if(fn&&!seen.has(fn)){seen.add(fn);items.push([fn,[String(LINE[fn]||1)]]);}});
+ return items.map(([fn,ls])=>`<span class="grp"><span class="fn">${fn}</span>`+ls.map(l=>`<a class="open" href="vscode://file${REPO}${FPATH[fn]}:${l}" title="Mở ${fn}:${l} trong VS Code">↗ :${l}</a>`).join('')+'</span>').join('');}
 function pathTo(t,id,acc=[]){for(const c of t.c||[]){const p=[...acc,c.n];if(c.id===id)return p;const r=pathTo(c,id,p);if(r)return r;}return null;}
 let openSet=new Set(),prevOpen=new Set();
 const hasVisited=(n,v)=>(n.c||[]).some(c=>(c.id&&v.has(c.id))||hasVisited(c,v));
@@ -1166,7 +1353,7 @@ function renderTree(t,el,files,visited,back){const out=[];
 const LANES=[['client','Client','trình duyệt',[['btn','Nút Chạy phân tích'],['ui','Bảng kết quả']]],
  ['fe','Frontend','React',[['comp','Component'],['hook','Hook'],['svc','Service / API'],['http','HTTP client']]],
  ['net','HTTP','/api/v1',[['req','Request'],['res','Response']]],
- ['be','Backend','NestJS',[['mw','Middleware'],['guard','Guard'],['ic','Interceptor'],['pipe','Pipe'],['ctrl','Controller'],['hdl','Handler'],['repo','Repository'],['filter','Exception Filter',1]]],
+ ['be','Backend','NestJS',[['mw','Middleware'],['guard','Guard'],['ic','Interceptor'],['pipe','Pipe'],['ctrl','Controller'],['hdl','Service'],['repo','Repository'],['filter','Exception Filter',1]]],
  ['db','MongoDB','',[['runs','analysisruns'],['results','analysisresults'],['jobs','aijobs']]],
  ['ai','Worker + AI','',[['worker','AiWorker'],['ollama','Ollama'],['ground','Grounding']]]];
 $('#lanes').innerHTML=LANES.map(l=>`<div class="lg" data-l="${l[0]}"><div class="lt">${l[1]}<i>${l[2]}</i></div><div class="cs">${l[3].map(c=>`<div class="ch${c[2]?' opt':''}" data-c="${l[0]}.${c[0]}"${c[2]?' title="chỉ chạy khi có lỗi"':''}>${c[1]}</div>`).join('')}</div></div>`).join('');
@@ -1219,49 +1406,60 @@ Content-Type: application/json
 
 {"correlation_method":"pearson","outlier_method":"iqr",
  "top_n":10,"chart_top_n":5}`,e:'Request đi qua mạng tới <b>Node.js HTTP server</b> của NestJS (Express).'},
- {l:'be',f:['main','mw'],file:'main.ts:67-100 · app.module.ts:75',c:`app.use(helmet({ hsts: { maxAge: 31536000 } }))
+ {l:'be',f:['main','mw'],file:'main.ts:67-100 · app.module.ts:81',c:`app.use(helmet({ hsts: { maxAge: 31536000 } }))
 app.use(cookieParser())
 app.enableCors({ origin: whitelist, credentials: true })
 consumer.apply(RequestIdMiddleware).forRoutes('*')`,e:'<b>Middleware</b> Express: header bảo mật, CORS, cookie, gắn <code>X-Request-Id</code>.'},
- {l:'be',f:['appmod','jwt','pol'],file:'app.module.ts:64 · analysis.controller.ts:37, 57-58',c:`{ provide: APP_GUARD, useClass: ThrottlerGuard }   // 200 req/phút
+ {l:'be',f:['appmod','jwt','pol'],file:'app.module.ts:70 · analysis.controller.ts:52, 69-70',c:`{ provide: APP_GUARD, useClass: ThrottlerGuard }   // 200 req/phút
 @UseGuards(JwtAuthGuard, PoliciesGuard)
 @PolicyResource('Analysis', ProjectScopePolicyLoader, 'projectId')
-@CheckPolicies((a) => a.can(Action.Execute, 'Analysis'))`,e:'<b>Guard</b>: chặn spam → kiểm JWT → kiểm quyền <b>Execute Analysis</b> trong project. Sai thì 429 / 401 / 403.'},
+@CheckPolicies((ability) => ability.can(Action.Execute, 'Analysis'))`,e:'<b>Guard</b>: chặn spam → kiểm JWT → kiểm quyền <b>Execute Analysis</b> trong project. Sai thì 429 / 401 / 403.'},
  {l:'be',f:['log','tf'],file:'main.ts:112',c:`app.useGlobalInterceptors(
   new TransformInterceptor(),   // sẽ bọc {success, data}
   new LoggingInterceptor(),     // đo thời gian
 )`,e:'<b>Interceptor chiều vào</b>: bắt đầu bọc request (ghi log, chuẩn bị bọc kết quả).'},
- {l:'be',f:['zod'],file:'analysis.controller.ts:63 · zod-validation.pipe.ts:14-25',c:`@Body(new ZodValidationPipe(RunAnalysisSchema)) dto
+ {l:'be',f:['zod'],file:'analysis.controller.ts:75 · zod-validation.pipe.ts:14-25',c:`@Body(new ZodValidationPipe(RunAnalysisSchema)) dto
 // correlation_method: 'pearson' | 'spearman'
 // outlier_method: 'iqr' | 'modified_zscore' | 'both'
 // top_n: 1..100   chart_top_n: 1..20
 // sai → 400 VALIDATION_ERROR + details.fields`,e:'<b>Pipe</b>: Zod kiểm body. Sai kiểu hoặc ngoài khoảng → 400 ngay, không vào controller.'},
- {l:'be',f:['ctrl'],file:'analysis.controller.ts:50-67',c:`@Post('projects/:projectId/analysis')
-async runAnalysis(@Param('projectId') projectId,
-                  @CurrentUser() user, @Body(...) dto) {
-  const data = await this.runAnalysisHandler.execute(
-    projectId, dto, user.userId)
-  return data
-}`,e:'<b>Controller</b> mỏng: chỉ nhận tham số và chuyển cho command handler.'},
- {l:'be',f:['hdl'],file:'run-analysis.handler.ts:135-140, 187, 217',c:`execute(projectId, dto, userId) {
-  return this.concurrencyGuard.run(          // đầy slot → 429
-    () => this.executeAnalysis(projectId, dto, userId))
-}
-assertAnalysisRowLimit(rowCount)            // > 50 000 → 413
-const rows = await this.records.listAllRecords(dataset.id)
-// → DQ-01..04 · tương quan · VIF · bằng chứng ô (che PII)`,e:'<b>Handler (service)</b>: semaphore → kiểm số dòng → đọc record → tính <b>DQ-01..04, tương quan, VIF</b>.'},
- {l:'db',f:['repo','sch'],file:'run-analysis.handler.ts:325, 694, 791, 802 · analysis.repository.ts',c:`const run = await this.analysisRepository.create({ status: 'running' })
-await this.analysisRepository.saveResult({ dq_summary, correlationMatrix, vif,
-  aiCorrelationAssessment: { status: 'pending' } })
-const job = await this.analysisRepository.createJob({ status: 'pending' })
-await this.analysisRepository.markResultsStale(projectId, run.id, ...)`,e:'<b>Repository → MongoDB</b>: lưu Run, Result, tạo <b>AiJob pending</b>, đánh dấu kết quả cũ là stale.'},
- {l:'be',f:['tf'],back:1,file:'transform.interceptor.ts:37-40',c:`// chiều về: Repository → Handler → Controller → Interceptor
+ {l:'be',f:['ctrl'],file:'analysis.controller.ts:62, 72-79',c:`  @Post('projects/:projectId/analysis')
+  ...
+  async runAnalysis(
+    @Param('projectId') projectId: string,
+    @CurrentUser() user: CurrentUserPayload,
+    @Body(new ZodValidationPipe(RunAnalysisSchema)) dto: RunAnalysisDto,
+  ): Promise<Record<string, unknown>> {
+    const data = await this.analysisService.runAnalysis(projectId, dto, user.userId);
+    return data;
+  }`,e:'<b>Controller</b> mỏng: chỉ nhận tham số và gọi service.'},
+ {l:'be',f:['hdl'],file:'analysis.service.ts:126, 200, 230',c:`    return this.concurrencyGuard.run(() => this.executeAnalysis(projectId, dto, userId));
+...
+    assertAnalysisRowLimit(
+      dataset.rowCount,
+      resolveAnalysisMaxRows(this.configService.get('ANALYSIS_MAX_ROWS')),
+    );
+...
+    const recordRows = await this.records.listAllRecords(dataset.id);`,e:'<b>Service</b>: semaphore (đầy → 429) → kiểm số dòng (> 50 000 → 413) → đọc record → tính <b>DQ-01..04, tương quan, VIF</b>.'},
+ {l:'db',f:['repo','sch'],file:'analysis.service.ts:338, 707, 804, 815 · analysis.repository.ts',c:`    const run = await this.analysisRepository.create({
+...
+      const result = await this.analysisRepository.saveResult({
+...
+      const job = await this.analysisRepository.createJob({
+        analysis_run_id: run.id,
+        project_id: project.id,
+        dataset_id: dataset.id,
+        input_fingerprint: fp,
+        status: 'pending',
+...
+      await this.analysisRepository.markResultsStale(projectId, run.id, 'superseded_by_new_run');`,e:'<b>Repository → MongoDB</b>: lưu Run, Result, tạo <b>AiJob pending</b>, đánh dấu kết quả cũ là stale.'},
+ {l:'be',f:['tf'],back:1,file:'transform.interceptor.ts:37-40',c:`// chiều về: Repository → Service → Controller → Interceptor
 return next.handle().pipe(map(data => ({ success: true, data })))
 
 HTTP/1.1 201 Created
 { "success": true, "data": { analysisRunId, dqSummary,
   correlationMatrix, vif, pollUrl: "/api/v1/analysis/jobs/{jobId}" } }`,e:'<b>Chiều về</b>: dữ liệu đi ngược lên, <b>TransformInterceptor</b> bọc <code>{success, data}</code>, NestJS gửi <b>201</b>.'},
- {l:'fe',f:['axios','panel'],back:1,file:'lib/axios-client.ts:50-65 · live-analysis-panel.tsx:141-144',c:`// HTTP client kiểm khung phản hồi
+ {l:'fe',f:['axios','panel'],back:1,file:'lib/axios-client.ts:51-66 · live-analysis-panel.tsx:141-144',c:`// HTTP client kiểm khung phản hồi
 if (value.success !== true || !Object.hasOwn(value, 'data'))
   throw new ApiError({ kind: 'invalid-response' })
 return value.data
@@ -1278,6 +1476,7 @@ groundAiAssessment(json)                    // lệch hệ số > 0,01 → loạ
 // FE: poll GET /analysis/jobs/:jobId mỗi 2 s (≤ 30 lần)
 if (job.status === 'succeeded') setLatestResult(await getResult())`,e:'<b>Nhánh nền AI</b>: worker gọi <b>Ollama</b> + <b>grounding</b>; FE hỏi trạng thái mỗi 2 s tới khi <b>succeeded</b>.'},
 ];
+STEPS[0].x=['panel'];STEPS[5].x=['svc','ctrl'];
 let si=-1,playing=false,ptimer=null;const visited=new Set();
 $('#pTicks').innerHTML=STEPS.map((_,i)=>`<i data-i="${i}" title="Bước ${i+1}"></i>`).join('');
 $$('#pTicks i').forEach(t=>t.onclick=()=>{stop();show(+t.dataset.i);});
@@ -1292,7 +1491,7 @@ function show(i){si=Math.max(0,Math.min(STEPS.length-1,i));const s=STEPS[si];
  $$('#lanes .ch').forEach(c=>{const on=curK.includes(c.dataset.c);c.classList.toggle('cur',on);c.classList.toggle('back',on&&!!s.back);c.classList.toggle('vis',!on&&visK.has(c.dataset.c));});
  $$('#lanes .lg').forEach(g=>{const on=curK.some(k=>k.startsWith(g.dataset.l+'.'));g.classList.toggle('cur',on);g.classList.toggle('back',on&&!!s.back);});
  $('#pNo').textContent=(si+1)+' / '+STEPS.length;$$('#pTicks i').forEach((t,k)=>{t.className=k<si?'done':k===si?'cur':'';});
- $('#pFile').textContent=s.file;$('#pCode').innerHTML=H(esc(s.c));$('#pExpl').innerHTML=`<b style="color:var(--clay)">Bước ${si+1}.</b> `+s.e;
+ $('#pFile').textContent=s.file;$('#pOpen').innerHTML=srcLinks(s);$('#pCode').innerHTML=H(esc(s.c));$('#pExpl').innerHTML=`<b style="color:var(--clay)">Bước ${si+1}.</b> `+s.e;
  if(s.btn){const b=$('#mockb');setTimeout(()=>b&&b.classList.add('press'),250);setTimeout(()=>b&&b.classList.remove('press'),600);}
  $$('.exp .eb .cur').forEach(c=>c.scrollIntoView({block:'nearest'}));}
 function stop(){playing=false;clearTimeout(ptimer);$('#pPlay').textContent='Play';}
@@ -1305,7 +1504,7 @@ renderTree(FE_T,$('#feTree'),[],visited);renderTree(BE_T,$('#beTree'),[],visited
 /* Số liệu ĐO LẠI 2026-11-26 (token còn hạn 15 phút).
    Lần chạy cũ (2026-11-25) bị 401 hàng loạt vì token hết hạn → p95 ảo rất thấp.
    Lần đo 26/11 (trước tối ưu) p95 dataview 11,39 s vượt ngưỡng 2 s.
-   Sau khi triển khai batch query + LRU cache: load p95 350 ms, thresholds PASS.
+   Sau khi triển khai batch query + LRU cache: load p95 372 ms, thresholds PASS.
    File: load-20261126-065140-cached.txt · load-20261126-065859-baseline.txt */
 const K6=[
  ['smoke','5','5','30 s','155','records',44.5,1000,'44 ms / 1 s','checks 100% · 401/429 3,2%','12% / 577 MiB','ok'],
@@ -1320,7 +1519,7 @@ $('#k6').innerHTML='<tr><th>Kịch bản k6</th><th>Người dùng đồng thờ
   return `<tr><td><b>${k[0]}</b><div style="font-size:10.5px;color:var(--muted)">${k[5]}</div></td><td><div class="vu"><div class="bar" style="width:${Math.max(4,vmax*1.4)}px"></div><b>${vmax}</b></div><div style="font-size:10.5px;color:var(--muted)">${k[2]}</div></td><td>${k[3]}</td><td class="mono">${k[4]}</td>
   <td><div class="row" style="gap:8px;align-items:center"><div class="trk"><div class="f" data-w="${w}" style="width:0;background:${r>1?'var(--red)':'var(--green)'}"></div><div class="th"></div>${r>2?`<span class="x">×${r.toFixed(1).replace('.',',')}</span>`:''}</div><span style="font-size:11.5px">${k[8]}</span></div></td>
   <td style="font-size:11px">${k[9]}</td><td style="font-size:11px">${k[10]}</td><td>${TG[k[11]]}</td></tr>`;}).join('');
-hooks[15]=()=>{$$('#k6 .f').forEach(f=>{f.style.transition='none';f.style.width='0';requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transition='width .9s ease';f.style.width=f.dataset.w+'%';}));});};
+hooks[22]=()=>{$$('#k6 .f').forEach(f=>{f.style.transition='none';f.style.width='0';requestAnimationFrame(()=>requestAnimationFrame(()=>{f.style.transition='width .9s ease';f.style.width=f.dataset.w+'%';}));});};
 
 /* ===== 17 · AI — điền số khi có kết quả benchmark ===== */
 // shortcut: số liệu nhập tay; khi `pnpm bench:models` chạy xong, điền { f1, p95s, score } cho từng model vào AI_RESULTS.

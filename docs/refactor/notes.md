@@ -28,3 +28,10 @@
 | P4 Hexagonal (datasets/projects/workspaces/users) | 311 | ~31 000 | file khong doi, chi them 4 dong Template Hexagonal vao README | type-check 0, api 84/84 | tag v1.2.0-p4 |
 | P5 Hexagonal (issues/analysis/auth) | 311 | ~31 000 | file khong doi, chi them 3 dong Template Hexagonal vao README | type-check 0, api 84/84 | tag v1.2.0-p5 |
 | P6/P7 thuc te (2026-11-24) | 306 | 30 567 | subdirs modules 105 (tong), 13 README du Template S/H, diagram vo/ruot co san | type-check 0, lint 0, api 84/84 | chuan bi tag v1.2.0-final |
+
+## 2026-11-29 — 13 module phẳng (ADR-0003)
+
+- `src/modules` (không tính spec): 309 -> 175 tệp `.ts`, 31.705 -> 29.077 dòng.
+- 7 module Hexagonal cũ: 262 -> 128 tệp, 87 handler -> 8 service.
+- Route 84/84; unit 1282/1282; E2E 103/103; integration 193/196 (3 ca `cascade-delete` fail từ trước).
+- Sửa kèm: ESLint MM2 không còn ghi đè CA1/CA2; OPEN-09 quét cả repository của module phẳng.

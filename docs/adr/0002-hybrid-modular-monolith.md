@@ -1,6 +1,6 @@
 # ADR-0002: Modular Monolith lai — 6 module don gian ve monolith, 7 module phuc tap giu hexagonal
 
-- **Trang thai:** Da chap nhan (thay the huong vertical-slice toan bo cua ADR-0001)
+- **Trang thai:** Bi thay the boi [ADR-0003](./0003-all-simple-modular-monolith.md) (2026-11-29)
 - **Ngay:** 2026-11-24
 - **Nguoi quyet dinh:** Hoa
 - **Thay the:** ADR-0001 (giuu lai lam lich su; huong slice-toan-bo da revert ve P1 `31cd2f3`)

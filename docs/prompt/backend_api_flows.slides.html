@@ -306,7 +306,7 @@ th{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--soft
       <div class="hs" style="margin-top:8px"><div class="box tl" style="width:200px">Cổng phiên</div><span class="chev"></span><div class="box" style="width:230px">UsersAuthSessionAdapter</div><span class="chev"></span><div class="box dash">Kho phiên, MongoDB</div></div>
       <div class="hs" style="margin-top:8px"><div class="box tl" style="width:200px">Cổng băm mật khẩu</div><span class="chev"></span><div class="box" style="width:230px">BcryptHasherAdapter</div><span class="chev"></span><div class="box dash">bcrypt, 12 vòng</div></div>
       <div class="hs" style="margin-top:8px"><div class="box tl" style="width:200px">Cổng phát token</div><span class="chev"></span><div class="box" style="width:230px">JwtIssuerAdapter</div><span class="chev"></span><div class="box dash">JWT, hạn 15 phút</div></div>
-      <p style="margin-top:14px;font-size:12.5px;color:var(--soft)">User và phiên thuộc module Users. Auth không gọi thẳng kho của Users mà đi qua adapter. Nguồn: <code>auth.module.ts</code>, <code>auth-session.port.ts</code>.</p>
+      <p style="margin-top:14px;font-size:12.5px;color:var(--soft)">User và phiên thuộc module Users. Auth không gọi thẳng kho của Users mà đi qua adapter. Nguồn: <code>auth.module.ts</code>, <code>auth.types.ts</code>.</p>
     </div>
     <div class="card r" style="--d:3"><h3>Giới hạn riêng, tính theo giờ</h3>
       <p style="margin-bottom:10px">Ghi đè mức chung 200 lần mỗi phút.</p>
@@ -377,7 +377,7 @@ th{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--soft
       </table>
     </div>
   </div>
-  <p class="r" style="--d:4;margin-top:14px;font-size:13px;color:var(--soft)">Vì DB chỉ giữ bản băm, lộ dữ liệu bảng phiên cũng không lấy lại được refresh token gốc. Nguồn: <code>auth-policy.vo.ts</code>.</p>
+  <p class="r" style="--d:4;margin-top:14px;font-size:13px;color:var(--soft)">Vì DB chỉ giữ bản băm, lộ dữ liệu bảng phiên cũng không lấy lại được refresh token gốc. Nguồn: <code>auth.types.ts</code>.</p>
 </section>
 
 <!-- 14 -->
@@ -816,7 +816,7 @@ th{font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:var(--soft
     <div class="col r" style="--d:7"><div class="st"><b class="n">5</b><h4>Đính kèm</h4><p>Số bằng chứng, hai khuyến nghị cố định, phần AI nếu AI đã thành công.</p></div></div>
     <div class="col r" style="--d:8"><div class="st end"><b class="n">6</b><h4>Lưu, trả 201</h4><p>Bản tổng kết mới là bản hiện hành, các bản cũ thành hết hạn.</p></div></div>
   </div>
-  <p class="r" style="--d:9;margin-top:14px;font-size:13px;color:var(--soft)">GET trả bản tổng kết mới nhất kèm cờ hết hạn; chưa có thì 404. Hai khuyến nghị cố định: kiểm định nghĩa cột tại nguồn, và không tự xoá hay sửa dòng. Nguồn: <code>summary.service.ts</code>.</p>
+  <p class="r" style="--d:9;margin-top:14px;font-size:13px;color:var(--soft)">GET trả bản tổng kết mới nhất kèm cờ hết hạn; chưa có thì 404. Hai khuyến nghị cố định: kiểm định nghĩa cột tại nguồn, và không tự xoá hay sửa dòng. Nguồn: <code>analysis-report.service.ts</code>.</p>
 </section>
 
 <!-- 32 -->

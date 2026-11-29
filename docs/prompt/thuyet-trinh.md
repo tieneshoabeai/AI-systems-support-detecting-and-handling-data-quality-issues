@@ -1,9 +1,9 @@
 # Nội dung slide thuyết trình — bản demo (.md)
 
-> Bản nháp nội dung để duyệt **trước khi** làm `thuyet-trinh.slides.html`.
+> Nội dung và lời nói đi kèm `thuyet-trinh.slides.html` (26 slide). Số sau chữ S trùng số mục trên slide.
 > Mỗi slide có: **Thông điệp** (1 câu chốt) · **Visual (80%)** · **Chữ trên slide (20%)** · **Lời nói** · **Nguồn**.
 > Ký hiệu: ✅ đã làm · ⚠️ làm một phần / khác tài liệu · ❌ chưa làm.
-> Số liệu lấy từ code nhánh `backend` (BE) và `origin/frontend` (FE), cùng các file kết quả test ngày 2026-11-25. Đường dẫn BE tính từ `src/backend/`, FE tính từ `src/frontend/src/`.
+> Số liệu lấy từ code nhánh `demo26112026` (BE đã làm phẳng, FE trong `src/frontend`). Unit, integration, E2E, Vitest đo lại 2026-11-29; k6 và AI đo 25–26/11. Đường dẫn BE tính từ `src/backend/`, FE tính từ `src/frontend/src/`.
 
 ---
 
@@ -137,83 +137,63 @@ Thẻ nhỏ 5 mã DQ:
 
 ## S6 — Kiến trúc
 
-**Thông điệp:** **Modular Monolith** ở vòng ngoài. Bên trong, module nào phức tạp thì dùng **Hexagonal**, module đơn giản thì **phẳng**.
+**Thông điệp:** **Modular Monolith** ở vòng ngoài, mỗi module bên trong là **một khối phẳng**.
 
 **Visual (80%):**
-- Hộp lớn "Modular Monolith — 1 lần deploy". Bên trong là 13 ô module, mỗi ô có một "cửa" `index.ts` (public contract). Mũi tên giữa các module chỉ đi qua cửa đó.
-- 7 ô màu đậm là **Hexagonal**: analysis, auth, datasets, issues, projects, users, workspaces.
-- 6 ô màu nhạt là **Simple**: audit, data-view, feedback, notifications, overview, realtime.
+- Hộp lớn "Modular Monolith — 1 lần deploy". Bên trong là 13 ô module cùng màu, mỗi ô có một "cửa" `index.ts` (public contract). Mũi tên giữa các module chỉ đi qua cửa đó.
 - Đáy: thanh `shared/` (lỗi, phân trang, guard, outbox, storage).
 - Góc phải: 2 cửa vào `main.ts` (HTTP) và `worker.ts` (job nền).
+- Nửa phải: 4 vai trò nhận ra bằng hậu tố file: **cổng vào** (`*.controller`, gateway) → **nghiệp vụ** (`*.service`, loader, subscriber) → **thuần** (`*.types`, `*.util`) ← **hạ tầng** (`*.repository`, schema, mapper, adapter).
 
-**Chữ trên slide:** Giữ Hexagonal khi module có ít nhất 1 trong 4 điều sau:
-1. **invariant** nghiệp vụ
-2. **transaction + outbox**
-3. **RBAC** 3 tầng
-4. **tích hợp ngoài** dễ lỗi (AI, S3, SMTP)
+**Chữ trên slide:**
+1. Giao tiếp giữa module chỉ qua **`index.ts`** (MM2)
+2. Service **không import** hạ tầng, chỉ gọi **port** (CA2); types/util **thuần** (CA1)
+3. Vẫn giữ **transaction**, **outbox**, **port**; mỗi use case là một method
 
-**Lời nói:** Nhóm từng thử tách hết thành vertical slice rồi quay lại (ADR-0001 bị thay). ADR-0002 chọn kiến trúc lai để module đơn giản không phải gánh 4 tầng.
+**Lời nói:** Vòng ngoài là một khối triển khai gồm 13 module, module này chỉ thấy module kia qua `index.ts`. Trước đây 7 module chia 4 tầng thư mục, 6 module để phẳng, nên trong một repo có hai kiểu. ADR-0003 đưa cả 13 về một kiểu phẳng. Ranh giới tầng không mất đi: nó được nhận ra bằng hậu tố tên file và được ESLint cùng test kiến trúc kiểm. Cái giá là service lớn, và đặt sai hậu tố thì lọt kiểm tra.
 
-**Nguồn:** `docs/adr/0002-hybrid-modular-monolith.md` dòng 17-34; `be-facts.md` §2.1, §2.5.
+**Nguồn:** `docs/adr/0003-all-simple-modular-monolith.md`; `eslint.config.mjs:69, 112-192`; `test/helpers/resolve-import.ts:82-87`.
 
 ---
 
 ## S7 — Modules
 
-**Thông điệp:** `src/modules/` có 13 thư mục, mỗi thư mục là một module nghiệp vụ, theo 2 khuôn cấu trúc.
+**Thông điệp:** `src/modules/` có 13 thư mục, mỗi thư mục là một module nghiệp vụ, **cùng một cấu trúc phẳng**.
 
 **Visual (80%) — chia 2 nửa:**
 
-**Nửa trái: cây thư mục `src/backend/src/modules/`, trình bày theo từng module.**
-Mặc định thu gọn: mỗi dòng là một thư mục module, cạnh đó là nhãn loại (Hex/Simple), chức năng 1 dòng và số route. Bấm 📁 để mở ra các thư mục con thật của module đó.
+**Nửa trái: danh sách module thật**, bấm vào để xem file theo vai trò.
 ```
 src/backend/src/modules/
-├── 📁 analysis/       [Hex]    DQ-01..04, tương quan, VIF, AI job, Tổng kết, PDF ··· 9 route
-│   ├── presentation/   controllers · dtos
-│   ├── application/    commands · queries · services (AiWorker, RagFewShot) · report-worker
-│   ├── domain/         dq · correlation · vif · ai-grounding · pii-mask · stats · suspicion (.util)
-│   ├── infrastructure/ ai (Ollama/vLLM adapter, RAM guard) · persistence
-│   └── assets/fonts/   DejaVuSans (PDF tiếng Việt)
-├── 📁 auth/           [Hex]    đăng ký/đăng nhập, refresh xoay vòng, OTP, Google, phiên ··· 13
-│   ├── presentation/   controllers · dtos · google-redirect.util
-│   ├── application/    commands · queries · security-alert.service
-│   ├── domain/         events · ports · value-objects (auth-policy, password-policy)
-│   └── infrastructure/ auth (JwtStrategy) · security (bcrypt, Google OAuth)
-├── 📁 datasets/       [Hex]    upload CSV streaming, suy luận kiểu + PII ··· 6
-│   ├── presentation/   controllers · responses
-│   ├── application/    commands (ingest-stream, cascade) · queries · services · policy-loaders
-│   ├── domain/         entities · events · ports · services · value-objects
-│   └── infrastructure/ persistence (dataset, dataset-record)
-├── 📁 issues/         [Hex]    báo sự cố + tệp đính kèm, admin đổi trạng thái ··· 9
-├── 📁 projects/       [Hex]    project, thành viên owner/member/viewer, chuyển chủ ··· 12
-├── 📁 users/          [Hex]    hồ sơ, xoá mềm, admin xem user ··· 5
-├── 📁 workspaces/     [Hex]    workspace, thành viên, quota dung lượng ··· 10
-│      (issues · projects · users · workspaces cùng khuôn presentation/application/domain/infrastructure)
-├── 📄 data-view/      [Simple] lưới dữ liệu keyset, lọc/sắp xếp, thống kê cột, biểu đồ ··· 4
-│      controller · service · chart.schema · types · utils
-├── 📄 feedback/       [Simple] phản hồi phát hiện → kho few-shot RAG ··· 7
-│      controller · service · repository · finding-feedback.schema · mapper · types · utils
-├── 📄 notifications/  [Simple] thông báo trong app, email, ntfy, tuỳ chọn ··· 5
-│      controller · service · repository · schema · mapper · email.mapper
-├── 📄 overview/       [Simple] số liệu tổng quan theo user/workspace ··· 2
-│      controller · service · types
-├── 📄 realtime/       [Simple] Socket.IO gateway, room, thu hồi socket ··· WS
-│      gateway · service · auth.service · revocation.subscriber · transport
-└── 📄 audit/          [Simple] ghi audit log (best-effort, không có controller) ··· 0
-       service · repository · schema · types
+├── analysis/        42 file  DQ-01..04, tương quan, VIF, AI job, Tổng kết, PDF ··· 9 route
+├── auth/            16 file  đăng ký / đăng nhập, refresh xoay vòng, OTP, Google, phiên ··· 13 route
+├── datasets/        20 file  upload CSV streaming, suy luận kiểu + PII ··· 6 route
+├── issues/           9 file  báo sự cố + tệp đính kèm, admin đổi trạng thái ··· 9 route
+├── projects/        16 file  project, thành viên owner / member / viewer, chuyển chủ ··· 12 route
+├── users/           12 file  hồ sơ, xoá mềm, admin xem user ··· 5 route
+├── workspaces/      13 file  workspace, thành viên, quota dung lượng ··· 10 route
+├── data-view/        7 file  lưới dữ liệu keyset, lọc / sắp xếp, thống kê cột, biểu đồ ··· 4 route
+├── feedback/        10 file  phản hồi phát hiện → kho few-shot RAG ··· 7 route
+├── notifications/   11 file  thông báo trong app, email, ntfy, tuỳ chọn ··· 5 route
+├── overview/         5 file  số liệu tổng quan theo user / workspace ··· 2 route
+├── realtime/         8 file  kênh đẩy trạng thái cho client ··· socket
+├── audit/            6 file  ghi audit log (best-effort, không controller) ··· 0 route
 ```
-Mọi module đều có `index.ts` (public contract) + `*.module.ts` + `README.md`, nhưng không hiện trên cây cho gọn.
+Mọi module đều có `index.ts` + `*.module.ts` + `README.md`. Ví dụ `datasets/`:
+- **cổng vào**: dataset.response · datasets.controller
+- **nghiệp vụ**: cascade-dataset-event.subscriber · dataset-finding.service · dataset-policy.loader · datasets.service · datasets.utils · schema-inference.service
+- **thuần**: csv-delimiter.util · datasets.types · finding.util · pii-heuristic.util · value-coercion.util
+- **hạ tầng**: dataset-record.schema · dataset.mapper · dataset.schema · datasets.repository · record-query.repository
 
-**Nửa phải: ví dụ điển hình, nút chuyển `[ Hexagonal ⇄ Simple ]`**
-- **Hexagonal (`datasets/`)**: 4 vòng đồng tâm. `presentation` → `application` → **`domain`** ← `infrastructure`. Mũi tên phụ thuộc đều hướng vào domain. Một request đi qua controller → `IngestDatasetStreamHandler` → port `DatasetRepositoryPort` → adapter Mongoose.
-- **Simple (`feedback/`)**: một hàng file phẳng `controller → service → repository → schema`.
-- Dòng luật dưới cùng: **CA1** domain không import infra · **CA2** application không import infra · **MM2** cấm import sâu sang module khác. ESLint báo **error**.
+**Nửa phải: hai nút**
+- **Module phẳng · datasets/**: `HTTP → controller → service → repository → schema`; port nằm ở `datasets.types.ts`.
+- **Trước → sau**: 309 → **175** file, 31 705 → **29 077** dòng, 87 handler → **8 service**; 84/84 route, E2E 103/103, integration 193/196 không đổi.
 
-**Chữ trên slide:** **7 Hexagonal** · **6 Simple** · giao tiếp giữa các module chỉ qua **`index.ts`**.
+**Chữ trên slide:** **13 module · 1 cấu trúc phẳng**.
 
-**Lời nói:** Bên trái là cấu trúc thư mục thật. Nhìn vào là thấy module nào làm gì và được tổ chức ra sao. Bên phải so sánh 2 khuôn: module nào có nghiệp vụ phức tạp hoặc gọi hệ thống ngoài thì tách 4 tầng, module đơn giản thì để phẳng.
+**Lời nói:** Bên trái là cấu trúc thư mục thật. Bên phải là `datasets`: request đi từ controller sang service rồi repository, cả ba nằm cạnh nhau. Nút thứ hai cho thấy trước và sau khi làm phẳng: số file giảm gần một nửa, API và kết quả test giữ nguyên.
 
-**Nguồn:** `ls src/backend/src/modules/*` (đọc 2 cấp, 2026-11-25); `be-facts.md` §2.1, §2.4, §3.2, §3.3, §4.
+**Nguồn:** `ls src/backend/src/modules/*` (29/11, không tính spec); ADR-0003 (số liệu đo).
 
 ---
 
@@ -530,12 +510,12 @@ erDiagram
 
 | Tab | Vai trò trong dự án | Làm gì | Ở đâu |
 |---|---|---|---|
-| **JWT** | xác thực mỗi request | access token 15 phút `{sub,email,role,sessionId}`; mỗi request tra user, chặn nếu bị khoá | `auth.module.ts:40-50`, `jwt.strategy.ts:30-49` |
-| **SHA-256** | không lưu bí mật dạng thô | refresh token = 40 byte ngẫu nhiên, DB **chỉ lưu hash**; OTP cũng chỉ lưu hash | `login.handler.ts:54-55`, `forgot-password.handler.ts:87` |
-| **Refresh rotation** | chống token bị đánh cắp | mỗi lần refresh cấp token mới; token cũ bị dùng lại thì **thu hồi mọi phiên** + gửi email cảnh báo | `refresh-access-token.handler.ts:70-116` |
-| **bcrypt** | băm mật khẩu | 12 vòng salt | `bcrypt-hasher.adapter.ts:11-17` |
+| **JWT** | xác thực mỗi request | access token 15 phút `{sub,email,role,sessionId}`; mỗi request tra user, chặn nếu bị khoá | `auth.module.ts:30-41`, `auth.service.ts:360-365`, `jwt.strategy.ts:25-44` |
+| **SHA-256** | không lưu bí mật dạng thô | refresh token = 40 byte ngẫu nhiên, DB **chỉ lưu hash**; OTP cũng chỉ lưu hash | `auth.service.ts:345-346`, `auth.service.ts:174-176` |
+| **Refresh rotation** | chống token bị đánh cắp | mỗi lần refresh cấp token mới; token cũ bị dùng lại thì **thu hồi mọi phiên** + gửi email cảnh báo | `auth.service.ts:382-449` |
+| **bcrypt** | băm mật khẩu | 12 vòng salt | `bcrypt-hasher.adapter.ts:10-18` |
 | **CASL (RBAC/ABAC)** | phân quyền theo vai trò trong workspace/project | `@CheckPolicies(can(Execute,'Analysis'))` + `PoliciesGuard` | `shared/interfaces/casl/` |
-| **ESLint ranh giới** | giữ kiến trúc không bị phá dần | luật CA1/CA2/MM2 + cấm `any`; test kiến trúc chạy trong CI | `eslint.config.mjs:69,100-219`, `test/unit/arch/` |
+| **ESLint ranh giới** | giữ kiến trúc không bị phá dần | luật CA1/CA2/MM2 + cấm `any`; test kiến trúc chạy trong CI | `eslint.config.mjs:69, 112-192`, `test/unit/arch/` |
 | **Event bus + Outbox/Inbox** | gửi sự kiện không mất, không trùng | ghi event **trong cùng transaction** → relay 30 s, thử tối đa 5 lần → inbox chặn xử lý trùng. In-process mặc định, ⚠️ Kafka tuỳ chọn | `outbox.service.ts`, `inbox.service.ts`, `hybrid-event.publisher.ts` |
 | **Realtime Socket.IO** | đẩy trạng thái tới client | xác thực JWT khi connect; room `user/project/analysis`; event `analysis.completed`, `ai.job.status`; ngắt socket khi user bị xoá | `realtime.gateway.ts:45-186` |
 
@@ -613,50 +593,138 @@ Retry-After: 5
 | # | Làn | Node | Khung code (rút gọn) | File |
 |---|---|---|---|---|
 | 1 | Client | Bấm **"Chạy phân tích"** (đã chọn pearson / iqr / top_n=10) | — (mock nút bấm) | Project Workspace |
-| 2 | FE · Component | `LiveAnalysisPanel` → `runAnalysis()` | `const result = await service!.run(project.id, { correlation_method, outlier_method, top_n, chart_top_n })` | `views/processing/project/sections/live-analysis-panel.tsx:123-140` |
-| 3 | FE · Hook | `useManagementStore()` cấp `analysisService`; `useState` giữ kết quả | `const store = useManagementStore(); const service = store.analysisService` | `hooks/preview/use-preview-store.ts:12`; panel `:34-35` |
+| 2 | FE · Component | `LiveAnalysisPanel` → `runAnalysis()` | `const result = await service!.run(project.id, { correlation_method, outlier_method, top_n, chart_top_n })` | `views/processing/project/sections/live-analysis-panel.tsx:133-146` |
+| 3 | FE · Hook | `useManagementStore()` cấp `analysisService`; `useState` giữ kết quả | `const store = useManagementStore(); const service = store.analysisService` | `hooks/management/use-management-store.ts:7-11`; panel `:35, 38` |
 | 4 | FE · Service/API | `createAnalysisService().run()` | `request(projectPath(id,'analysis'), { method:'POST', data })` | `services/processing/analysis.service.ts` (`run`) |
 | 5 | FE · HTTP client | `ApiClient.request()` gắn **Bearer**, gọi axios | `headers['Authorization'] = \`Bearer ${token}\`` | `lib/axios-client.ts:102-113` |
 | 6 | HTTP | `POST /api/v1/projects/:projectId/analysis` | (gói request bay qua) | — |
-| 7 | BE · Middleware | Express: helmet → cookie-parser → CORS → `RequestIdMiddleware` | `app.use(helmet(…)); app.use(cookieParser()); app.enableCors(…)` | `main.ts:67-100`; `app.module.ts:75` |
-| 8 | BE · Guard | `ThrottlerGuard` → `JwtAuthGuard` → `PoliciesGuard` | `@CheckPolicies(a => a.can(Action.Execute,'Analysis'))` | `app.module.ts:64`; `analysis.controller.ts:34, 53-54` |
+| 7 | BE · Middleware | Express: helmet → cookie-parser → CORS → `RequestIdMiddleware` | `app.use(helmet(…)); app.use(cookieParser()); app.enableCors(…)` | `main.ts:67-100`; `app.module.ts:81` |
+| 8 | BE · Guard | `ThrottlerGuard` → `JwtAuthGuard` → `PoliciesGuard` | `@CheckPolicies(a => a.can(Action.Execute,'Analysis'))` | `app.module.ts:70`; `analysis.controller.ts:52, 69-70` |
 | 9 | BE · Interceptor (vào) | `TransformInterceptor`, `LoggingInterceptor` bắt đầu bọc | `app.useGlobalInterceptors(new TransformInterceptor(), new LoggingInterceptor())` | `main.ts:112` |
-| 10 | BE · Pipe | `ZodValidationPipe(RunAnalysisSchema)` | `@Body(new ZodValidationPipe(RunAnalysisSchema)) dto` | `analysis.controller.ts:59` |
-| 11 | BE · Controller | `runAnalysis()` gọi handler | `return this.runAnalysisHandler.execute(projectId, dto, user.userId)` | `analysis.controller.ts:45-62` |
-| 12 | BE · Handler (service) | semaphore (đầy → 429) → kiểm ≤50 000 dòng (413) → đọc record → DQ-01..04, tương quan, VIF | `concurrencyGuard.run(() => executeAnalysis(…))`; `assertAnalysisRowLimit(…)`; `records.listAllRecords(id)` | `run-analysis.handler.ts:131-136, 183, 208` |
-| 13 | BE · Repository → DB | tạo Run → lưu Result → tạo AiJob `pending` → đánh dấu kết quả cũ stale | `analysisRepository.create / saveResult / createJob / markResultsStale` | `run-analysis.handler.ts:316, 679, 776, 787` |
-| 14 | BE · chiều về | Repository → Handler → Controller → `TransformInterceptor` bọc `{success:true,data}` → **201** | `{ success:true, data:{ analysisRunId, dqSummary, correlationMatrix, vif, pollUrl } }` | `transform.interceptor.ts:37-40` |
-| 15 | FE · chiều về | `unwrapEnvelope` kiểm khung → service trả data → `setLatestResult` → vẽ bảng DQ + ma trận; sau đó **poll** `GET /analysis/jobs/:jobId` mỗi 2 s (≤30 lần) tới khi AI `succeeded` | `if (value.success !== true) throw …; return value.data` → `setLatestResult(record); setJobId(jobFromResult(record))` | `axios-client.ts:51-66`; panel `:72-115, 123-140` |
+| 10 | BE · Pipe | `ZodValidationPipe(RunAnalysisSchema)` | `@Body(new ZodValidationPipe(RunAnalysisSchema)) dto` | `analysis.controller.ts:75` |
+| 11 | BE · Controller | `runAnalysis()` gọi service | `await this.analysisService.runAnalysis(projectId, dto, user.userId)` | `analysis.controller.ts:62, 72-79` |
+| 12 | BE · Service | semaphore (đầy → 429) → kiểm ≤50 000 dòng (413) → đọc record → DQ-01..04, tương quan, VIF | `concurrencyGuard.run(() => executeAnalysis(…))`; `assertAnalysisRowLimit(…)`; `records.listAllRecords(id)` | `analysis.service.ts:126, 200, 230` |
+| 13 | BE · Repository → DB | tạo Run → lưu Result → tạo AiJob `pending` → đánh dấu kết quả cũ stale | `analysisRepository.create / saveResult / createJob / markResultsStale` | `analysis.service.ts:338, 707, 804, 815` |
+| 14 | BE · chiều về | Repository → Service → Controller → `TransformInterceptor` bọc `{success:true,data}` → **201** | `{ success:true, data:{ analysisRunId, dqSummary, correlationMatrix, vif, pollUrl } }` | `transform.interceptor.ts:37-40` |
+| 15 | FE · chiều về | `unwrapEnvelope` kiểm khung → service trả data → `setLatestResult` → vẽ bảng DQ + ma trận; sau đó **poll** `GET /analysis/jobs/:jobId` mỗi 2 s (≤30 lần) tới khi AI `succeeded` | `if (value.success !== true) throw …; return value.data` → `setLatestResult(record); setJobId(jobFromResult(record))` | `axios-client.ts:51-66`; panel `:82-118, 141-144` |
 
 Nhánh phụ (bật bằng nút "Xem phần AI chạy nền"): Worker poll DB → claim job (`findOneAndUpdate`) → dựng prompt (đã che PII + few-shot) → Ollama → **grounding ±0,01** → cập nhật result.
 
 **Lời nói:** Phần thống kê có kết quả ngay trong request (khoảng 1,6 s với 50 000 dòng). Phần AI chạy sau nên không bắt người dùng chờ.
 
-**Nguồn:** code đã đối chiếu trên `backend` và `origin/frontend`; `be-facts.md` §13.5; `fe-facts.md` §4–5.
+**Nguồn:** code trong `src/backend`, `src/frontend` (29/11); `be-facts.md` §13.5; `fe-facts.md` §4–5.
 
 ---
 
-## S15 — Kết quả test Backend (dashboard)
+## S15 — Frontend — Kiến trúc
 
-**Thông điệp:** Test chạy ở **5 tầng**, từ hàm thuần tới cả hệ thống đóng gói Docker. Logic và phân quyền đều đạt. Ở tầng hiệu năng, k6 đã chỉ ra điểm nghẽn, và sau khi sửa thì **đo lại bằng A/B**: p95 giảm **37×**, threshold chuyển từ FAIL sang PASS.
+**Thông điệp:** Frontend chia **6 tầng**, chiều import **ESLint kiểm tự động**.
+
+**Visual (80%):** Trái: 6 tầng app → views → components → hooks → services → lib/repositories. Phải: bảng `forbiddenLayers` trích nguyên văn.
+
+**Lời nói:** Giao diện ở trên, gọi xuống hook, service rồi HTTP client. Request đi xuống, dữ liệu đi ngược lên đúng các tầng đó. Luật import không chỉ là quy ước: rule frontend-layers ở mức error, ví dụ service không được import component.
+
+**Nguồn:** `eslint.config.js`; `lib/axios-client.ts:51-66, 102-113`.
+
+---
+
+## S16 — Frontend — Thư mục
+
+**Thông điệp:** `src/frontend/src/` — **16** thư mục, tìm code theo trách nhiệm.
+
+**Visual (80%):** Hai bảng 16 thư mục, kèm số file; 431 file `.ts/.tsx` ngoài test.
+
+**Lời nói:** Mười sáu thư mục cấp một. Muốn tìm màn hình thì vào views, tìm chỗ gọi API thì vào services, tìm HTTP chung thì vào lib. Thư mục sync mới là chỗ dành sẵn.
+
+**Nguồn:** `ls` và đếm file trong `src/frontend/src` (29/11).
+
+---
+
+## S17 — Frontend — Phiên đăng nhập
+
+**Thông điệp:** Phiên đăng nhập là **máy trạng thái 9 pha**, gia hạn phải **hỏi người dùng**.
+
+**Visual (80%):** Sơ đồ 9 pha và mũi tên chuyển; dưới là điểm chính và đoạn `confirmRenewal`.
+
+⚠️ Nói thật: access token cũ còn dùng được tới 15 phút sau khi đăng xuất; token trong `sessionStorage` đọc được nếu bị XSS.
+
+**Lời nói:** Chín pha của phiên. Khi access token hết hạn, frontend kiểm tra API còn sống, rồi hỏi người dùng có gia hạn không; đồng ý mới gọi refresh. Mạng lỗi mà token còn hạn thì chuyển sang local-limited. Từ chối, lỗi gia hạn hay không kiểm được API đều kết thúc phiên.
+
+**Nguồn:** `services/auth/session-coordinator.ts:109-288`; `lib/session-storage.ts:6-43`.
+
+---
+
+## S18 — Frontend — Luồng nghiệp vụ
+
+**Thông điệp:** Từ Workspace tới Project: **4 bước**, thử lại **chỉ làm phần dở**.
+
+**Visual (80%):** Băng 4 bước wizard; bảng API; đoạn code thử lại.
+
+⚠️ Phần đã xong chỉ nhớ trong bộ nhớ của tab; tải lại trang thì dựa vào bản nháp IndexedDB.
+
+**Lời nói:** Wizard có bốn bước. Bước cuối gọi lần lượt tạo project, tải CSV, thêm thành viên. Nếu hỏng giữa chừng, store nhớ phần đã xong trong bộ nhớ của tab, lần thử lại làm tiếp chứ không tạo project thứ hai.
+
+**Nguồn:** `components/project/create/project-wizard.tsx:24`; `services/management/management.store.ts:771-821`.
+
+---
+
+## S19 — Frontend — Data View
+
+**Thông điệp:** Lọc bản ghi trong **Data View**: mỗi lớp làm một việc.
+
+**Visual (80%):** Băng 5 chặng; đoạn `records()`; đoạn hủy request.
+
+**Lời nói:** Người dùng đặt bộ lọc. Service chọn GET hay POST tùy có lọc hay không, gửi qua ApiClient, backend kiểm quyền và truy vấn. Khi dữ liệu về, service kiểm từng dòng trước khi cho lên màn hình. Đổi bộ lọc thì request cũ bị hủy.
+
+**Nguồn:** `live-dataset-panel.tsx:85-100`; `services/processing/dataset.service.ts:72-88`.
+
+---
+
+## S20 — Frontend — Hợp đồng API
+
+**Thông điệp:** Kiểu TypeScript **sinh từ OpenAPI**, dữ liệu thật vẫn **kiểm lại khi chạy**.
+
+**Visual (80%):** Băng 5 chặng từ Swagger tới service; hai đoạn kiểu.
+
+**Lời nói:** Backend sinh OpenAPI từ Zod. Frontend chạy yarn gen:types để lấy file đó và sinh kiểu. Service import kiểu đã sinh, nên sau khi sinh lại kiểu, chỗ dùng sai sẽ bị TypeScript báo lỗi. Kiểu chỉ có lúc biên dịch, nên dữ liệu chạy thật vẫn phải kiểm tay trong service.
+
+**Nguồn:** `scripts/generate-swagger-types.mjs`; `lib/openapi.json` (65 path, 84 thao tác).
+
+---
+
+## S21 — Frontend — Giao diện
+
+**Thông điệp:** Design System: **3 tầng token**, một **bộ linh kiện** dùng chung.
+
+**Visual (80%):** Ba cột: token, trạng thái Button, bộ linh kiện.
+
+**Lời nói:** Token chia ba tầng: giá trị thô, nghĩa sử dụng, rồi component. Đổi theme sáng tối là đổi tầng giữa. Nút đang tải tự khóa và báo aria-busy cho trình đọc màn hình. Việc chuyển hết màn hình cũ sang Design System còn đang làm, lint đang cảnh báo.
+
+**Nguồn:** `styles/tokens.css`; `components/ui/README.md`.
+
+---
+
+## S22 — Kết quả test Backend (dashboard)
+
+**Thông điệp:** Test chạy ở **5 tầng**, từ hàm thuần tới cả hệ thống đóng gói Docker. Unit và E2E đạt hết; integration còn 3 ca fail. Ở tầng hiệu năng, k6 đã chỉ ra điểm nghẽn, và sau khi sửa thì **đo lại bằng A/B**: p95 giảm **35×**, threshold chuyển từ FAIL sang PASS.
 
 **Visual (80%):**
 - Trái: **kim tự tháp test** 5 tầng. Bấm tầng nào thì phần bên phải hiện chi tiết tầng đó.
 ```
               ▲  k6 hiệu năng           4 / 5 script đạt (sau tối ưu)
              ▲▲  E2E toàn hệ thống      39 / 39   (Docker: API + Mongo + Redis)
-            ▲▲▲  E2E HTTP pipeline      94 / 94   (12 suite)
-           ▲▲▲▲  Integration            138 / 138 (Mongo rs + Redis + S3 thật)
-          ▲▲▲▲▲  Unit + Kiến trúc       1 091 / 1 092 (1 skip có chủ đích)
+            ▲▲▲  E2E HTTP pipeline      103 / 103 (13 suite)
+           ▲▲▲▲  Integration            193 / 196 (3 ca cascade-delete fail)
+          ▲▲▲▲▲  Unit + Kiến trúc       1 282 / 1 282 (84 suite)
 ```
 - Phải: hàng KPI tile.
 
 | Tầng | Kết quả | Kiểm cái gì | Ghi chú |
 |---|---|---|---|
-| **Unit + Arch** | **1 091 / 1 092** đạt, 69 suite, 30 s | hàm DQ, tương quan, VIF, grounding, handler (port mock), luật kiến trúc | coverage **60 %** stmts · **44,6 %** branch |
-| **Integration** | **138 / 138**, 7 suite, 11,9 s | repository trên Mongo replica set thật, keyset, cascade xoá, rollback transaction, upload/download S3 | MinIO không tải được nên dùng SeaweedFS (tương thích S3) |
-| **E2E HTTP pipeline** | **94 / 94**, 12 suite, 10,3 s | controller thật, routing, guard, Zod, khuôn `{success,data}`, mã lỗi; gồm 4 suite bảo mật (phân quyền CASL, cookie Google OAuth) | handler mock nên không chạm DB |
-| **E2E toàn hệ thống** | **39 / 39**, ~49 s | app đóng gói Docker: hành trình 12 bước (register → login → workspace → project → upload → upload lần 2 409 → analysis → summary → report 202 → PDF 200 …) + ma trận phân quyền 26 ca theo OWASP API (BOLA 8, Broken Auth 3, BFLA 3, vai trò 11, quy tắc 1) | có 1 ca `it.failing` ghi nhận hạn chế "access token còn dùng được sau logout"; chưa có ca realtime và rate-limit |
+| **Unit + Arch** | **1 282 / 1 282** đạt, 84 suite (29/11) | hàm DQ, tương quan, VIF, grounding, service (port mock), luật kiến trúc (64 ca) | đo 25/11: coverage **60 %** stmts · **44,6 %** branch |
+| **Integration** | **193 / 196**, 9 suite (29/11) | repository trên Mongo replica set thật, keyset, cascade xoá, rollback transaction, upload/download S3 | 3 ca `cascade-delete` (nhóm R2 lỗi rồi chạy lại) fail, có từ trước khi làm phẳng |
+| **E2E HTTP pipeline** | **103 / 103**, 13 suite (29/11) | controller thật, routing, guard, Zod, khuôn `{success,data}`, mã lỗi; gồm 4 suite bảo mật (phân quyền CASL, cookie Google OAuth) | service/port mock nên không chạm DB |
+| **E2E toàn hệ thống** | **39 / 39**, ~49 s (đo 25/11, chưa chạy lại) | app đóng gói Docker: hành trình 12 bước (register → login → workspace → project → upload → upload lần 2 409 → analysis → summary → report 202 → PDF 200 …) + ma trận phân quyền 26 ca theo OWASP API (BOLA 8, Broken Auth 3, BFLA 3, vai trò 11, quy tắc 1) | có 1 ca `it.failing` ghi nhận hạn chế "access token còn dùng được sau logout"; chưa có ca realtime và rate-limit |
 | **k6** | **4 / 5** script đạt (đo lại 26/11) | smoke, analysis-latency, full-journey, load, stress | xem biểu đồ |
 
 - Dưới: biểu đồ cột ngang, p95 k6 so với vạch ngưỡng.
@@ -673,7 +741,7 @@ Nhánh phụ (bật bằng nút "Xem phần AI chạy nền"): Worker poll DB �
 
   | Chỉ số | Trước | Sau | Cải thiện |
   |---|---|---|---|
-  | `http_req_duration` p95 | 13,09 s | **350 ms** | **37×** |
+  | `http_req_duration` p95 | 13,09 s | **372 ms** | **35×** |
   | `dataview` p95 | 20,68 s | **383 ms** | **54×** |
   | Throughput | 13,88 req/s | **127,73 req/s** | **9,2×** |
   | Tổng request / 5 phút | 4 207 | **38 320** | 9,1× |
@@ -683,39 +751,54 @@ Nhánh phụ (bật bằng nút "Xem phần AI chạy nền"): Worker poll DB �
 
 - ⚠️ **Lưu ý về số liệu cũ:** lần chạy 25/11 báo p95 `load` chỉ 32 ms và `2xx 15,8 %` — đó là **số ảo**, vì access token TTL 15 phút đã hết hạn nên API trả 401 tức thì. Đo lại với token còn hạn cho `checks` 100 %, không lỗi 5xx; p95 thật **trước tối ưu** là 13,09 s. Vì vậy trên slide phải dùng **`checks` + `p95` theo từng scenario**, không dùng `http_req_failed` (429 do throttle 200 req/60 s và 401/403/404 là negative test có chủ đích).
 
-**Lời nói:** Đây là ví dụ test có ích thật nhất của dự án. k6 chỉ ra điểm nghẽn ở đúng chỗ cần sửa — `GET /charts` quét lại 50 000 dòng cho từng cột. Bốn tầng chức năng đều 100 %. Ở tầng hiệu năng, phải đo lại sau khi cấp token hợp lệ thì mới biết năng lực thật, rồi sửa và **đo lại bằng A/B**: p95 rơi từ 13,09 s xuống 350 ms, throughput tăng 9,2 lần, threshold từ FAIL sang PASS. Còn stress 80 VU thì vẫn chưa đạt, và tôi nói thẳng điều đó.
+**Lời nói:** Đây là ví dụ test có ích thật nhất của dự án. k6 chỉ ra điểm nghẽn ở đúng chỗ cần sửa — `GET /charts` quét lại 50 000 dòng cho từng cột. Unit và E2E đạt 100 %, integration 193/196: ba ca `cascade-delete` em biết và đã nêu. Ở tầng hiệu năng, phải đo lại sau khi cấp token hợp lệ thì mới biết năng lực thật, rồi sửa và **đo lại bằng A/B**: p95 rơi từ 13,09 s xuống 372 ms, throughput tăng 9,2 lần, threshold từ FAIL sang PASS. Còn stress 80 VU thì vẫn chưa đạt, và tôi nói thẳng điều đó.
 
-**Nguồn:** `ket-qua-unit-coverage-2026-11-25.md`; `ket-qua-integration-2026-11-25.md`; E2E pipeline: chạy `pnpm test:e2e` ngày 2026-11-25 (12 suite, 94 test); E2E toàn hệ thống: `ke-hoach-kiem-thu.md` dòng 184-186 (`test/e2e-live/`); **k6 đo lại 2026-11-26**: `docs/test-reports/test-pyramid-report-2026-11-26.md` §2, §2c, §8 + `src/backend/test-results/k6/load-20261126-065140-cached.txt`, `load-20261126-065859-baseline.txt`, `stress-20261126-070452.txt`, `full-journey-20261126-070714.txt`.
+**Nguồn:** `ket-qua-unit-coverage-2026-11-25.md`; `ket-qua-integration-2026-11-25.md`; unit, integration, E2E chạy lại 2026-11-29; E2E toàn hệ thống: `ke-hoach-kiem-thu.md` dòng 184-186 (`test/e2e-live/`); **k6 đo lại 2026-11-26**: `docs/test-reports/test-pyramid-report-2026-11-26.md` §2, §2c, §8 + `src/backend/test-results/k6/load-20261126-065140-cached.txt`, `load-20261126-065859-baseline.txt`, `stress-20261126-070452.txt`, `full-journey-20261126-070714.txt`.
 
 ---
 
-## S16 — Kết quả test AI
+## S23 — Kết quả test AI
 
 **Thông điệp:** AI được chấm theo **9 chỉ số có trọng số** trên bộ mẫu vàng.
 
-**Visual (80%):** bảng 9 hàng. Mỗi hàng có thanh trọng số (tổng 100) và cột kết quả. Bên cạnh là khung biểu đồ Pareto (latency × F1), hiện để trống.
+**Visual (80%):** bảng 9 hàng. Mỗi hàng có thanh trọng số (tổng 100) và cột kết quả từng model. Bên cạnh là biểu đồ Pareto (latency × F1).
 
-| Trọng số | Chỉ số | Ngưỡng | Kết quả |
-|---|---|---|---|
-| 30 | F1 phát hiện (micro) | ≥ 0,75 | *chưa đo* |
-| 10 | F1 macro DQ-01→05 | ≥ 0,70 | *chưa đo* |
-| 12 | JSON hợp lệ | ≥ 98 % | *chưa đo* |
-| 10 | Tỉ lệ ảo giác (grounding) | ≤ 2 % | *chưa đo* |
-| 13 | Chất lượng giải thích tiếng Việt (LLM-judge) | ≥ 4/5 | *chưa đo* |
-| 10 | p95 latency / job | ≤ 180 s | *chưa đo* |
-| 5 | Throughput | ≥ 4 tok/s | *chưa đo* |
-| 5 | RAM đỉnh | ≤ 11 GB | *chưa đo* |
-| 5 | Tỉ lệ lỗi/retry | ≤ 2 % | *chưa đo* |
+| Trọng số | Chỉ số | Ngưỡng | M1 qwen3:14b | M3 qwen3:8b | M4 llama3.1:8b | M5 mistral:7b |
+|---|---|---|---|---|---|---|
+| 30 | F1 phát hiện (micro) | ≥ 0,75 | 0,88 ✅ | 0,43 ❌ | 0,80 ✅ | 0,24 ❌ |
+| 10 | F1 macro DQ-01→05 | ≥ 0,70 | 0,71 ✅ | 0,21 ❌ | 0,58 ❌ | 0,00 ❌ |
+| 12 | JSON hợp lệ | ≥ 98 % | 100 % ✅ | 80 % ❌ | 85 % ❌ | 100 % ✅ |
+| 10 | Tỉ lệ ảo giác (grounding) | ≤ 2 % | 15,4 % ❌ | 0,0 % ✅ | 54,3 % ❌ | 30,8 % ❌ |
+| 13 | Chất lượng giải thích tiếng Việt (LLM-judge) | ≥ 4/5 | 4,40 ✅ | 3,05 ❌ | 3,80 ❌ | 3,25 ❌ |
+| 10 | p95 latency / job | ≤ 180 s | 216 s ❌ | 106 s ✅ | 101 s ✅ | 202 s ❌ |
+| 5 | Throughput | ≥ 4 tok/s | 2,9 ❌ | 7,2 ✅ | 7,7 ✅ | 7,9 ✅ |
+| 5 | RAM đỉnh | ≤ 11 GB | 9,1 GB ✅ | 5,6 GB ✅ | 5,2 GB ✅ | 3,5 GB ✅ |
+| 5 | Tỉ lệ lỗi/retry | ≤ 2 % | 0 % ✅ | 0 % ✅ | 0 % ✅ | 0 % ✅ |
+| | **Điểm tổng / 100** | | **75** | **35** | **55** | **27** |
 
 **Chữ trên slide:** phương pháp gồm **gold set** · **LLM-judge** · **McNemar** so sánh model · **Pareto** chọn model.
 
-> ⏳ Chờ bạn chạy lại `pnpm bench:models` rồi gửi số. Lần chạy 2026-11-25 (qwen3:8b, 3 mẫu) lỗi 100 % nên không dùng.
+> M2 gemma3:12b bị loại: 0/20 lượt thành công (hết RAM trên máy dev). **Chưa model nào đạt đủ 9 ngưỡng**, gần nhất là M1 (75/100).
 
-**Nguồn:** `docs/test-reports/benchmark-summary-2026-11-25.md` (bảng ngưỡng); `src/backend/scripts/benchmark/`.
+**Nguồn:** `docs/test-reports/benchmark-M1…M5-2026-11-25.json` (số như trên slide); `src/backend/scripts/benchmark/`.
 
 ---
 
-## S17 — Ưu & nhược điểm
+## S24 — Kết quả test Frontend
+
+**Thông điệp:** Frontend: Vitest **1 010 / 1 011** · màn 3D **chậm nhất** · **chưa nối** realtime.
+
+**Visual (80%):** Hàng số: Vitest 1 010/1 011 · 84/87 file · TypeScript 0 lỗi · ESLint 8 lỗi · Playwright 14 ca chưa chạy lại. Dưới: cột Lighthouse (nhóm FE đo) và giới hạn.
+
+⚠️ Nói thật: FE chưa nối Socket.IO; màn 3D Lighthouse 60; TanStack Query mới dùng để dọn cache; 3 file test cần dữ liệu ngoài repo.
+
+**Lời nói:** Vitest và TypeScript chạy lại ngày 29 tháng 11. Một ca và hai file fail đều do thiếu file mốc trong thư mục .agents không có trong repo. Lighthouse là số nhóm frontend đo, chúng em chưa đo lại. Backend đã có Socket.IO nhưng frontend chưa có client nên đang hỏi trạng thái mỗi 2 giây.
+
+**Nguồn:** `npx vitest run`, `tsc -b`, `eslint .` (29/11); Lighthouse: slide 38 của nhóm FE.
+
+---
+
+## S25 — Ưu & nhược điểm
 
 **Thông điệp:** Phần lõi chắc chắn. Những điểm yếu đều **đã biết và chỉ ra được trong code**.
 
@@ -723,15 +806,15 @@ Nhánh phụ (bật bằng nút "Xem phần AI chạy nền"): Worker poll DB �
 
 | ✅ Ưu điểm | ⚠️ Nhược điểm |
 |---|---|
-| Kiến trúc **tách lớp có lint + test kiểm tra tự động** | Stress **80 VU chưa đạt** ngưỡng: `read_records` p95 **3,30 s** > 2 s; cache biểu đồ **nằm trong RAM từng instance**, chưa có Redis |
+| **13 module cùng cấu trúc phẳng**, ranh giới có **lint + test** kiểm tự động | Stress **80 VU chưa đạt** ngưỡng: `read_records` p95 **3,30 s** > 2 s; cache biểu đồ **nằm trong RAM từng instance**, chưa có Redis |
 | AI **cục bộ** + **grounding** chống bịa số | Access token **vẫn dùng được sau logout** (tới 15 phút) |
 | Phiên an toàn: **rotation + phát hiện reuse** | OTP sinh bằng **`Math.random()`** thay vì crypto |
 | Upload **streaming**, phân tích **50k dòng ≈ 1,6 s** | `NotificationsService.dispatch` **chưa có nơi gọi** |
 | **Outbox/Inbox**: sự kiện không mất, không trùng | Domain event của entity **chưa được phát**; Kafka/Redis mới dùng một phần |
-| Test **5 tầng**, E2E chạy trên app đóng gói Docker | **DQ-05 chưa làm**; branch coverage **44,6 %** |
-| Tối ưu **data-view có đo A/B**: batch query + LRU cache | Upload **10 MB** trong stress bị **timeout** của k6 khi tải cao |
+| Test **5 tầng**, E2E chạy trên app đóng gói Docker | **DQ-05 chưa làm**; branch coverage **44,6 %** (25/11); 3 ca integration fail |
+| Tối ưu **data-view có đo A/B**: batch query + LRU cache | `analysis.service.ts` **1 183 dòng**; 4 chỗ ghi chéo module; upload **10 MB** trong stress bị **timeout** của k6 |
 
-**Lời nói:** Mỗi nhược điểm đã có hướng sửa cụ thể. Ví dụ: charts đã gộp truy vấn và thêm cache — **đo lại bằng A/B thì p95 giảm từ 13,09 s xuống 350 ms**, còn lại là kiểm `sessionId` trong JwtStrategy, đổi sang `crypto.randomInt`. Tôi cũng nói thẳng phần chưa đạt: stress 80 VU vẫn 3,30 s, và cache hiện nằm trong RAM từng instance nên khi scale nhiều instance sẽ cần Redis.
+**Lời nói:** Mỗi nhược điểm đã có hướng sửa cụ thể. Ví dụ: charts đã gộp truy vấn và thêm cache — **đo lại bằng A/B thì p95 giảm từ 13,09 s xuống 372 ms**, còn lại là kiểm `sessionId` trong JwtStrategy, đổi sang `crypto.randomInt`. Tôi cũng nói thẳng phần chưa đạt: stress 80 VU vẫn 3,30 s, và cache hiện nằm trong RAM từng instance nên khi scale nhiều instance sẽ cần Redis.
 
 **Nguồn:** `be-facts.md` §17 (mục 6, 7, 17, 18, 19); `ket-qua-k6-2026-11-25.md` §5; `docs/test-reports/test-pyramid-report-2026-11-26.md` §2c.
 
@@ -741,4 +824,4 @@ Nhánh phụ (bật bằng nút "Xem phần AI chạy nền"): Worker poll DB �
 
 - 1 file `docs/prompt/thuyet-trinh.slides.html`, JS thuần, sơ đồ SVG inline, chuyển slide bằng phím ←/→.
 - Nền **vàng Claude**. Chữ ≤ 20 % diện tích. Keyword **in đậm**.
-- Tương tác theo slide: S2 lật thẻ · S7 lưới + nút đổi Hexagonal/Simple · S8 bấm nhãn để làm sáng · S9 nút lọc module · S11 tab · S13 nút "Gửi lần 2" · S14 stepper Play/Pause · S15 biểu đồ cột.
+- Tương tác theo slide: S2 lật thẻ · S7 danh sách + nút Trước → sau · S8 bấm nhãn để làm sáng · S9 nút lọc module · S11 tab · S13 nút "Gửi lần 2" · S14 stepper Play/Pause · S22 biểu đồ cột.

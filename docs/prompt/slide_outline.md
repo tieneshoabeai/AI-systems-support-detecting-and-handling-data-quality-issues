@@ -61,7 +61,7 @@
 | 2 | HTTP method phù hợp | ✅ | GET/POST/PATCH/PUT/DELETE; vài action dạng động từ: `transfer-owner`, `leave`, `jobs/:id/retry` |
 | 3 | Idempotency | ⚠️ | `PUT projects/:id/snapshot`; `input_fingerprint` cho lần phân tích; chưa có header `Idempotency-Key` |
 | 4 | Status code | ✅ | 200/201/202/204 qua `@HttpCode`; lỗi gom về `AllExceptionsFilter` |
-| 5 | Versioning | ✅ | prefix `/api/v1` — `main.ts:96` |
+| 5 | Versioning | ✅ | prefix `/api/v1` — `main.ts:103` |
 | 6 | Semantic paths | ⚠️ | chưa thống nhất: `analysis/jobs` và `analyses/:analysisId/feedback` |
 | 7 | Batch | ❌ | chưa có endpoint `/bulk` |
 | 8 | Query language | ✅ | phân trang cursor/keyset + lọc/sắp xếp: `datasets/:id/records/query` |
@@ -77,14 +77,14 @@
 
 **S11. Giới thiệu**
 - Một lần bấm "Phân tích" = `POST /projects/:projectId/analysis`
-- Mã nguồn: `AnalysisService.runAnalysis` — `analysis.service.ts:81`
+- Mã nguồn: `AnalysisService.runAnalysis` — `analysis.service.ts:121`
 
 **S12. Yêu cầu**
 - Kết quả hệ thống phải có trước, AI chỉ bổ sung sau và không chặn kết quả
 - Có bằng chứng tới từng ô, có trạng thái theo dõi được, biết kết quả nào đã cũ
 
 **S13. Kiến thức áp dụng**
-- Hexagonal (ports & adapters): phần tính toán là hàm thuần trong `domain/`; AI gọi qua `AiInferencePort` → `LocalInferenceAdapter` — https://alistair.cockburn.us/hexagonal-architecture/
+- Ports & Adapters (Hexagonal): phần tính toán là hàm thuần trong `*.util.ts`; AI gọi qua `AiInferencePort` → `LocalInferenceAdapter` — https://alistair.cockburn.us/hexagonal-architecture/
 - RAG + few-shot cho AI — Lewis et al. 2020: https://arxiv.org/abs/2005.11401
 
 **S14. Các bước — phần đồng bộ (trong request)**
@@ -98,14 +98,14 @@
 8. Lưu kết quả, đánh dấu kết quả cũ là `stale`, tạo AI job `pending`, đẩy sự kiện realtime
 
 **S15. Các bước — phần bất đồng bộ (AI worker)**
-- Worker poll MongoDB, nhận job bằng `findOneAndUpdate` nguyên tử (`pending → running`) + lease/heartbeat — `analysis.repository.ts:220`
+- Worker poll MongoDB, nhận job bằng `findOneAndUpdate` nguyên tử (`pending → running`) + lease/heartbeat — `analysis.repository.ts:222`
 - Dựng prompt `corr-v1` (đã che PII + few-shot từ feedback) → gọi model cục bộ (vLLM/Ollama, timeout 180s)
 - Grounding: kiểm schema bằng Zod; hệ số AI lệch quá 0.01 so với hệ thống thì loại — `ai-grounding.util.ts`
 - Lỗi tạm thời retry tối đa 2 lần → `failed`; hết lease → `skipped`
 - 🎯 Đích thiết kế: đẩy job qua **Outbox → Kafka topic `ai.jobs`** (Phần 9 v4, Phần 12 v8 §3.9) — chưa triển khai
 
 **S16. Thiết kế rút ra (sơ đồ)**
-- Sơ đồ 2 làn: Request (đồng bộ) | Worker (bất đồng bộ), nối với nhau qua bảng `ai_jobs`
+- Sơ đồ 2 làn: Request (đồng bộ) | Worker (bất đồng bộ), nối với nhau qua collection `aijobs`
 
 ---
 
@@ -125,8 +125,8 @@
 - Client → Cloudflare Tunnel (TLS) → Helmet/CORS → `ThrottlerGuard` (200 req/60s) → `JwtAuthGuard` → `PoliciesGuard` (CASL) → `ZodValidationPipe` → Controller → Service → Repository (MongoDB) → Outbox → Kafka / Socket.IO
 
 **S21. Thiết kế rút ra**
-- 12 module trong 1 ứng dụng, mỗi module chia `domain / application / infrastructure`
-- Sự kiện ghi vào outbox cùng thao tác nghiệp vụ, relay đẩy sang Kafka (ví dụ `DATASET_INGESTED` — `datasets.service.ts:320`)
+- 13 module trong 1 ứng dụng, mỗi module là một khối phẳng `controller / service / repository`
+- Sự kiện ghi vào outbox cùng thao tác nghiệp vụ, relay đẩy sang Kafka (ví dụ `DATASET_INGESTED` — `datasets.service.ts:533`)
 
 ---
 
@@ -142,11 +142,11 @@
 
 **S24. Thiết kế — đăng nhập & refresh (sequence)**
 - Login: tìm user → kiểm tra bị khóa → bcrypt compare → cấp access + refresh, lưu phiên (hash token)
-- Lỗi chung chung "Email hoặc mật khẩu không chính xác" — `auth.service.ts:66-69`
-- Refresh: thu hồi phiên cũ, tạo phiên mới; token đã thu hồi bị dùng lại thì **thu hồi toàn bộ phiên** của user — `auth.service.ts:101-122`
+- Lỗi chung chung "Email hoặc mật khẩu không chính xác" — `auth.service.ts:339-344`
+- Refresh: thu hồi phiên cũ, tạo phiên mới; token đã thu hồi bị dùng lại thì **thu hồi toàn bộ phiên** của user — `auth.service.ts:382-449`
 
 **S25. Thiết kế — bảo vệ thêm & cấu trúc**
-- OTP quên mật khẩu: hạn 10 phút, sai quá 3 lần thì vô hiệu — `auth.service.ts:159-196`
+- OTP quên mật khẩu: hạn 10 phút, sai quá 3 lần thì vô hiệu — `auth.service.ts:481-508`
 - Giới hạn tần suất riêng cho từng endpoint auth (`@Throttle` 5–10 lần/giờ)
 - Port/adapter: `PasswordHasherPort` → bcrypt, JWT issuer, users lookup/session
 
@@ -159,12 +159,12 @@
 - Yêu cầu: tách tính toán khỏi AI; AI lỗi không chặn; tái lập được kết quả
 
 **S27. Kiến thức áp dụng**
-- Hexagonal (ports & adapters), RAG — gom chung với S13 (không lặp nguồn)
+- Ports & Adapters (Hexagonal), RAG — gom chung với S13 (không lặp nguồn)
 
 **S28. Kiến trúc module**
-- `domain/`: hàm thuần (dq, stats, correlation, vif, pii-mask, rag-few-shot, ai-grounding) + port repository
-- `application/`: AnalysisService, AiWorkerService, RagFewShotService, Report/Summary
-- `infrastructure/`: controller, MongoDB schema/repository, `LocalInferenceAdapter`
+- `*.util.ts`: hàm thuần (dq, stats, correlation, vif, pii-mask, rag-few-shot, ai-grounding) + port trong `analysis.types.ts`
+- `*.service.ts`: AnalysisService, AiWorkerService, RagFewShotService, Report/Summary
+- Cổng vào + hạ tầng: controller, MongoDB schema/repository, `LocalInferenceAdapter`
 
 **S29. Vòng đời trạng thái**
 - `analysis_run`: pending → running → succeeded / failed

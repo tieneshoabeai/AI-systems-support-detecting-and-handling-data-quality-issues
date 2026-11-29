@@ -18,6 +18,7 @@
 | D12 | `12_business_invariants.md` + `13_refactor_constraints.md` là catalogue bất biến cho cả 2 template | Chống sót nghiệp vụ khi gộp Simple | 2026-11-23 |
 | D13 | ADR-0002 thay hướng slice-toàn-bộ bằng hybrid 6+7; ADR-0001 giữ làm lịch sử | Revert về P1 `31cd2f3` | 2026-11-24 |
 | D14 | `issues` ở lại Hexagonal (khác hướng cũ để ở P3) | optimistic locking + 1 controller chứa 2 nhóm route user + `admin/*` + cascade — đủ ngưỡng giữ H | 2026-11-24 |
+| D15 | Cả 13 module theo Simple (phẳng), kể cả `analysis`/`datasets`; thay D5, D6, D14 — ADR-0003 | Một cấu trúc thống nhất, ít tệp, dễ lần theo luồng code | 2026-11-29 |
 
 ---
 
