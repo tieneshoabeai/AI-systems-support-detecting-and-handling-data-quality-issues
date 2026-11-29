@@ -74,11 +74,13 @@ if docker info >/dev/null 2>&1; then
   echo "[infra] Docker daemon khả dụng — dùng docker-compose.test.yml (mongo + redis)"
   docker compose -f deploy/docker-compose.test.yml up -d mongo-test redis-test
   echo "[infra] Cho mongo-test khởi tạo replica set rs0 ..."
-  # Lưu ý: rs.initiate() trong container lấy host = tên container (mongod nghe 27017 bên trong,
+  # Lưu ý: host của rs0 là địa chỉ bên trong container (mongod nghe 27017 bên trong,
   # map ra 27018) nên KHÔNG truyền được host 127.0.0.1:27018 ở đây. Client test trên máy host
   # phải dùng directConnection=true — mặc định đã có trong test/helpers/test-infra.ts.
+  # Volume cũ có thể giữ cấu hình rs0 với host khác ⇒ node ở trạng thái REMOVED, phải reconfig.
+  RS_INIT_JS="const c={_id:'rs0',members:[{_id:0,host:'localhost:27017'}]};try{rs.status()}catch(e){try{rs.initiate(c)}catch(_){rs.reconfig(c,{force:true})}};db.hello().isWritablePrimary"
   for i in $(seq 1 30); do
-    if docker exec dq-mongo-test mongosh --quiet --eval "try{rs.status().ok}catch(e){rs.initiate()}" 2>/dev/null | grep -q "1\|already initialized\|ok"; then
+    if docker compose -f deploy/docker-compose.test.yml exec -T mongo-test mongosh --quiet --eval "$RS_INIT_JS" 2>/dev/null | grep -q true; then
       echo "[infra] Mongo test sẵn sàng (rs0)."
       break
     fi

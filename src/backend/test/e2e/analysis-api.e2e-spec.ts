@@ -456,7 +456,7 @@ describe('E2E — Analysis API (Phân tích dữ liệu)', () => {
       // Step 5: Get analysis result
       getResultHandler.execute.mockResolvedValue({
         projectId: PROJECT_ID,
-        jobId: jobId,
+        jobId,
         status: 'done',
         findings: [
           { type: 'correlation', column1: 'a', column2: 'b', value: 0.9 },

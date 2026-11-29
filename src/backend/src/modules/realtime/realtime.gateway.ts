@@ -45,7 +45,7 @@ interface AuthedSocket extends Socket {
 @WebSocketGateway({
   path: '/api/v1/realtime',
   cors: {
-    origin: (function getCorsOrigins() {
+    origin: (function getCorsOrigins(): string[] {
       const origins = process.env.FRONTEND_ORIGINS || 'http://localhost:3000';
       return origins.split(',').map((o) => o.trim());
     })(),
