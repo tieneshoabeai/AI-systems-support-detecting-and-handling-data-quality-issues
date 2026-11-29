@@ -20,8 +20,8 @@ import { NotFoundError } from '../../shared/domain/errors';
 export const PHONE_REGEX = /^\+?[0-9]{8,15}$/;
 
 export const UpdateUserSchema = z.object({
-  first_name: z.string().min(1).max(50).trim().optional(),
-  last_name: z.string().min(1).max(50).trim().optional(),
+  first_name: z.string().trim().min(1).max(50).optional(),
+  last_name: z.string().trim().min(1).max(50).optional(),
   avatar_url: z.string().url('Avatar URL không hợp lệ').optional(),
   phone: z
     .string()

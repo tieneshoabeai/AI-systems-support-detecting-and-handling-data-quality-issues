@@ -86,6 +86,24 @@ describe('E2E — Datasets + DataView', () => {
     expect(byId.headers['x-request-id']).toBeDefined();
   });
 
+  it.each([
+    ['JSON', 'application/json', '{"a":1}'],
+    ['text', 'text/plain', 'a,b'],
+    ['multipart thiếu boundary', 'multipart/form-data', 'x'],
+    ['multipart bị cắt cụt', 'multipart/form-data; boundary=b', '--b\r\nContent-Disposition: form-data; name="file"; filename="a.csv"\r\n'],
+  ])('upload body sai định dạng (%s) -> 400 VALIDATION_ERROR', async (_n, type, body) => {
+    const r = await request(app.getHttpServer()).post(`/projects/${PRJID}/datasets/upload`).set('Content-Type', type).send(body);
+    expect(r.status).toBe(400);
+    expect(r.body.error.code).toBe('VALIDATION_ERROR');
+    expect(ingest.execute).not.toHaveBeenCalled();
+  });
+
+  it('upload không có Content-Type -> 400', async () => {
+    const r = await request(app.getHttpServer()).post(`/projects/${PRJID}/datasets/upload`);
+    expect(r.status).toBe(400);
+    expect(r.body.error.code).toBe('VALIDATION_ERROR');
+  });
+
   it('F4.6 schema key c0..cN + F4.5 delete 204 + upload thiếu file -> 400', async () => {
     getSchema.execute.mockResolvedValue([{ key: 'c0', index: 0, name: 'age', dataType: 'number', originalName: 'age', missingCount: 0, isPii: false }]);
     const sc = await request(app.getHttpServer()).get(`/datasets/${DSID}/schema`);

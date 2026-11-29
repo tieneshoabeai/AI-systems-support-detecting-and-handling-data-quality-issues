@@ -65,6 +65,24 @@ describe('E2E — Issues + Admin', () => {
   afterAll(async () => { await app?.close(); });
   beforeEach(() => { jest.clearAllMocks(); CURRENT_ROLE = 'analyst'; });
 
+  it.each([
+    ['JSON', 'application/json', '{"a":1}'],
+    ['multipart thiếu boundary', 'multipart/form-data', 'x'],
+    ['multipart bị cắt cụt giữa tệp', 'multipart/form-data; boundary=b', '--b\r\nContent-Disposition: form-data; name="file"; filename="a.png"\r\nContent-Type: image/png\r\n\r\nabc'],
+  ])('đính kèm body sai định dạng (%s) -> 400 VALIDATION_ERROR', async (_n, type, body) => {
+    const r = await request(app.getHttpServer()).post(`/issues/${ISSUE_ID}/attachments`).set('Content-Type', type).send(body);
+    expect(r.status).toBe(400);
+    expect(r.body.error.code).toBe('VALIDATION_ERROR');
+    expect(upload.execute).not.toHaveBeenCalled();
+  });
+
+  it('đính kèm multipart hợp lệ -> 201', async () => {
+    upload.execute.mockResolvedValue({ id: 'att-1' });
+    const r = await request(app.getHttpServer()).post(`/issues/${ISSUE_ID}/attachments`).attach('file', Buffer.from('abc'), 'a.png');
+    expect(r.status).toBe(201);
+    expect(upload.execute).toHaveBeenCalledTimes(1);
+  });
+
   it('ISSUE-01 tạo 201 + validation issueType/title + list mine cursor', async () => {
     create.execute.mockResolvedValue({ id: ISSUE_ID, status: 'new' });
     const ok = await request(app.getHttpServer()).post('/issues').send({ issueType: 'data_error', title: 'Số liệu sai', description: 'Mô tả chi tiết' });

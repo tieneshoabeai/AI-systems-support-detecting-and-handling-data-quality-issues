@@ -25,10 +25,10 @@ import { ZodValidationPipe } from '../../shared/interfaces/pipes/zod-validation.
 import { ApiZodBody, ApiZodQuery } from '../../shared/interfaces/swagger/api-zod.decorator';
 import { AUDIT_LOGGER_PORT, type AuditLoggerPort } from '../audit';
 import type { Request, Response } from 'express';
-import busboy from 'busboy';
 import { Readable } from 'stream';
 import { IssuesService } from './issues.service';
 import { ValidationError } from '../../shared/domain/errors';
+import { createMultipartParser, multipartError } from '../../shared/interfaces/multipart.util';
 
 export const CreateIssueSchema = z.object({
   issueType: z.enum(['function_error', 'display_error', 'data_error', 'feature_feedback', 'other']),
@@ -140,7 +140,7 @@ export class IssuesController {
       size: number;
       stream: Readable;
     }>((resolve, reject) => {
-      const bb = busboy({ headers: req.headers, limits: { fileSize: 10 * 1024 * 1024 } });
+      const bb = createMultipartParser(req, 10 * 1024 * 1024);
       let done = false;
       bb.on(
         'file',
@@ -160,10 +160,10 @@ export class IssuesController {
               stream: Readable.from(Buffer.concat(chunks)),
             });
           });
-          stream.on('error', (e: unknown) => reject(e));
+          stream.on('error', () => reject(multipartError()));
         },
       );
-      bb.on('error', (e: unknown) => reject(e));
+      bb.on('error', () => reject(multipartError()));
       bb.on('finish', () => {
         if (!done) reject(new ValidationError('Không tìm thấy tệp đính kèm trong yêu cầu'));
       });

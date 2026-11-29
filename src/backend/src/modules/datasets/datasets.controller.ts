@@ -20,7 +20,6 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { Request, Response } from 'express';
-import busboy from 'busboy';
 import { AUDIT_LOGGER_PORT, type AuditLoggerPort } from '../audit';
 import {
   CurrentUser,
@@ -36,6 +35,7 @@ import { DatasetPolicyLoader } from './dataset-policy.loader';
 import { ProjectScopePolicyLoader } from '../projects';
 import { toDatasetResponse, type DatasetResponse } from './dataset.response';
 import { ValidationError } from '../../shared/domain/errors';
+import { createMultipartParser, multipartError } from '../../shared/interfaces/multipart.util';
 
 @ApiTags('Datasets')
 @ApiBearerAuth()
@@ -72,7 +72,7 @@ export class DatasetsController {
   @ApiResponse({ status: 201, description: 'Tạo mới thành công' })
   async uploadDataset(@Param('projectId') projectId: string, @Req() req: Request): Promise<unknown> {
     return new Promise((resolve, reject) => {
-      const bb = busboy({ headers: req.headers, limits: { fileSize: 50 * 1024 * 1024 } });
+      const bb = createMultipartParser(req, 50 * 1024 * 1024);
       let fileProcessed = false;
 
       bb.on('file', (_fieldName, fileStream, info) => {
@@ -99,7 +99,7 @@ export class DatasetsController {
           .catch((err: unknown) => reject(err));
       });
 
-      bb.on('error', (err: unknown) => reject(err));
+      bb.on('error', () => reject(multipartError()));
 
       bb.on('finish', () => {
         if (!fileProcessed) {

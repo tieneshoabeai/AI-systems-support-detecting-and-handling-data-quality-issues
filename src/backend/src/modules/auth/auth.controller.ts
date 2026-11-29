@@ -139,14 +139,14 @@ export const RegisterSchema = z
     password: PasswordSchema,
     first_name: z
       .string()
+      .trim()
       .min(1, 'Họ không được để trống')
-      .max(50, 'Họ không được vượt quá 50 ký tự')
-      .trim(),
+      .max(50, 'Họ không được vượt quá 50 ký tự'),
     last_name: z
       .string()
+      .trim()
       .min(1, 'Tên không được để trống')
-      .max(50, 'Tên không được vượt quá 50 ký tự')
-      .trim(),
+      .max(50, 'Tên không được vượt quá 50 ký tự'),
     /**
      * OPEN-01 — **không có trường `role`**.
      *

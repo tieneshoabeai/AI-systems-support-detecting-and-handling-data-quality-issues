@@ -496,6 +496,12 @@ describe('Nhóm G — DTO profile', () => {
     expect(UpdateUserSchema.safeParse({ phone: '123' }).success).toBe(false);
   });
 
+  it('DTO: họ/tên toàn khoảng trắng bị từ chối, tên hợp lệ được cắt khoảng trắng', () => {
+    expect(UpdateUserSchema.safeParse({ first_name: '   ' }).success).toBe(false);
+    expect(UpdateUserSchema.safeParse({ last_name: '   ' }).success).toBe(false);
+    expect(UpdateUserSchema.parse({ first_name: '  An ' }).first_name).toBe('An');
+  });
+
   it('DTO: bio tối đa 500 ký tự', () => {
     expect(UpdateUserSchema.safeParse({ bio: 'a'.repeat(500) }).success).toBe(true);
     expect(UpdateUserSchema.safeParse({ bio: 'a'.repeat(501) }).success).toBe(false);

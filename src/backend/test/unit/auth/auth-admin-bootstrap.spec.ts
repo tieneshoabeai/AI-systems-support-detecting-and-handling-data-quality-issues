@@ -216,3 +216,20 @@ describe('OPEN-01 — RegisterSchema không nhận `role`', () => {
     ).toThrow();
   });
 });
+
+describe('RegisterSchema — họ/tên', () => {
+  const valid = {
+    email: 'user@example.com',
+    password: 'Password123',
+    first_name: 'Nguyễn',
+    last_name: 'An',
+  };
+
+  it.each(['first_name', 'last_name'])('%s toàn khoảng trắng → bị từ chối', (field) => {
+    expect(RegisterSchema.safeParse({ ...valid, [field]: '   ' }).success).toBe(false);
+  });
+
+  it('tên có khoảng trắng hai đầu → được cắt', () => {
+    expect(RegisterSchema.parse({ ...valid, first_name: '  Nguyễn ' }).first_name).toBe('Nguyễn');
+  });
+});

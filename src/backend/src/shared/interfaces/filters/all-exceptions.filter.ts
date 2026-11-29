@@ -75,11 +75,12 @@ export class AllExceptionsFilter implements ExceptionFilter {
         if (Array.isArray(details) && code === ERROR_CODES.VALIDATION_ERROR) {
           details = { fields: details };
         }
-        if (status === HttpStatus.TOO_MANY_REQUESTS && (isThrottle || code === `HTTP_${status}`)) {
-          code = ERROR_CODES.LIMIT_EXCEEDED;
-          if (message === 'ThrottlerException: Too Many Requests' || message === `HTTP_${status}`) {
-            message = 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.';
-          }
+      }
+      // Ngoài nhánh object: `ThrottlerException` trả response dạng chuỗi.
+      if (status === HttpStatus.TOO_MANY_REQUESTS && (isThrottle || code === `HTTP_${status}`)) {
+        code = ERROR_CODES.LIMIT_EXCEEDED;
+        if (message === 'ThrottlerException: Too Many Requests' || message === `HTTP_${status}`) {
+          message = 'Bạn thao tác quá nhanh. Vui lòng thử lại sau.';
         }
       }
     } else if (exception instanceof ZodError) {
