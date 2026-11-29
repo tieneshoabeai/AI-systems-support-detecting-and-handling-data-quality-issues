@@ -1,0 +1,6 @@
+.wizardSkeleton { display: grid; gap: 24px; padding-block: 12px; }
+.wizardSkeleton > span { min-height: 42px; }
+.skeletonSteps { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.skeletonSteps > span { min-height: 32px; }
+.skeletonWorkspace { width: min(220px, 100%); }
+.wizardSkeleton > .skeletonDescription { min-height: 100px; }

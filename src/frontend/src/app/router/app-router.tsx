@@ -1,30 +1,39 @@
-import { useEffect } from 'react'
-import { Link, Navigate, Route, Routes, useLocation } from 'react-router'
+import { lazy, Suspense, useEffect } from 'react'
+import { Navigate, Route, Routes, useLocation } from 'react-router'
 import { useAuth } from '../../hooks/auth/use-auth'
-import { ProtectedRoute, SessionStatus } from '../guards/protected-route'
+import { SessionStatus } from '../guards/protected-route'
 import { PublicOnlyRoute } from '../guards/public-only-route'
-import { LoginView } from '../../views/auth/login.view'
-import Layout from '../layout'
+import { LoginPage } from '../pages/public/login-page'
+import { PageSkeleton } from '../../components/loading'
+import { legacyManagementRedirect } from '../../services/navigation/legacy-workbench-route'
+import { defaultAuthenticatedPath } from '../../services/navigation'
+import { LOGIN_PATH } from '../constants'
+
+const WorkbenchRoutes = lazy(() => import('./workbench-routes').then(module => ({ default: module.WorkbenchRoutes })))
 
 const Entry = () => {
   const { snapshot } = useAuth()
-  if (snapshot.phase === 'authenticated' || snapshot.phase === 'local-limited') return <Navigate to="/workspaces" replace />
-  if (snapshot.phase === 'anonymous' || snapshot.phase === 'signing-in') return <Navigate to="/auth/login" replace />
+  const location = useLocation()
+  const legacyDestination = legacyManagementRedirect(location.pathname, location.hash)
+  if (legacyDestination) return <Navigate to={legacyDestination} replace />
+  if (snapshot.phase === 'authenticated' || snapshot.phase === 'local-limited') return <Navigate to={defaultAuthenticatedPath} replace />
+  if (snapshot.phase === 'anonymous' || snapshot.phase === 'signing-in') return <Navigate to={LOGIN_PATH} replace />
   return <SessionStatus />
 }
 
 export const AppRouter = () => {
   const location = useLocation()
   useEffect(() => {
+    document.title = location.pathname.replace(/\/$/, '') === LOGIN_PATH ? 'Đăng nhập | DataVerse' : 'DataVerse'
     document.getElementById('page-heading')?.focus()
   }, [location.pathname])
   return <Routes>
     <Route path="/" element={<Entry />} />
-    <Route path="/auth/login" element={<PublicOnlyRoute><LoginView /></PublicOnlyRoute>} />
-    <Route path="/workspaces" element={<ProtectedRoute><Layout /></ProtectedRoute>} />
-    <Route path="*" element={<main className="session-wait"><span className="eyebrow">404</span>
-      <h1 id="page-heading" tabIndex={-1}>Không tìm thấy trang</h1>
-      <Link className="text-link" to="/">Về trang bắt đầu <span aria-hidden="true">↗</span></Link>
-    </main>} />
+    <Route path={LOGIN_PATH} element={<PublicOnlyRoute><LoginPage /></PublicOnlyRoute>} />
+    <Route path="/*" element={
+      <Suspense fallback={<PageSkeleton pathname={location.pathname} message="Đang mở trang…" />}>
+        <WorkbenchRoutes />
+      </Suspense>
+    } />
   </Routes>
 }

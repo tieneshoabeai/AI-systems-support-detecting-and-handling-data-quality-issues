@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { composeApiConfig, getApiConfig, parseApiConfig } from '../../configs/api.config'
 import { normalizeApiError } from '../../lib/api-error'
 import { createAxiosClient } from '../../lib/axios-client'
+import { ApiTargetManager } from '../../lib/api-target-manager'
 
 const baseUrl = 'http://localhost:3000/api/v1'
 const response = (config: InternalAxiosRequestConfig, data: unknown) => ({
@@ -33,11 +34,15 @@ describe('API configuration', () => {
   it('uses both env variables when creating the client', async () => {
     vi.stubEnv('VITE_API_BASE_URL', 'http://localhost:3000')
     vi.stubEnv('VITE_API_PREFIX', '/api/v1')
+    const config = getApiConfig()
+    const parsed = new URL(config.baseUrl)
+    const manager = new ApiTargetManager({ baseUrl: parsed.origin, prefix: parsed.pathname, environmentId: 'qa-main' })
+    await manager.setSessionReady(true)
     const adapter: AxiosAdapter = async config => {
-      expect(config.url).toBe(`${baseUrl}/health`)
-      return response(config, { success: true, data: true })
+      expect(config.url).toBe(`${baseUrl}/projects`)
+      return Promise.resolve(response(config, { success: true, data: true }))
     }
-    await expect(createAxiosClient({ adapter }).request({ path: '/health', auth: 'public' }))
+    await expect(createAxiosClient({ apiTargetManager: manager, adapter, readToken: () => 'test-access' }).request({ path: '/projects', auth: 'session' }))
       .resolves.toBe(true)
   })
 
@@ -64,13 +69,13 @@ describe('API configuration', () => {
 })
 
 describe('Axios client', () => {
-  it('keeps the prefix, unwraps once and does not read a public request token', async () => {
+  it('unwraps once and does not read a public request token', async () => {
     const readToken = vi.fn(() => 'secret')
     const adapter = vi.fn<AxiosAdapter>(async config => {
-      expect(config.url).toBe(`${baseUrl}/health`)
+      expect(config.url).toBe(new URL('/health', baseUrl).href)
       expect(config.timeout).toBe(5_000)
       expect(config.headers.get('Authorization')).toBeUndefined()
-      return response(config, { success: true, data: { data: 0 } })
+      return Promise.resolve(response(config, { success: true, data: { data: 0 } }))
     })
     const client = createAxiosClient({ baseUrl, readToken, adapter })
     await expect(client.request({ path: '/health', auth: 'public', timeoutMs: 5_000 }))
@@ -85,7 +90,7 @@ describe('Axios client', () => {
     const adapter: AxiosAdapter = async config => {
       headers.push(config.headers.get('Authorization'))
       expect(config.timeout).toBe(30_000)
-      return response(config, { success: true, data: null })
+      return Promise.resolve(response(config, { success: true, data: null }))
     }
     const client = createAxiosClient({ baseUrl, readToken: () => token, adapter })
     await client.request({ path: 'user/me', auth: 'session' })
@@ -122,20 +127,20 @@ describe('Axios client', () => {
   })
 
   it.each([null, false, 0])('accepts a valid envelope containing %s', async data => {
-    const adapter: AxiosAdapter = async config => response(config, { success: true, data })
+    const adapter: AxiosAdapter = async config => Promise.resolve(response(config, { success: true, data }))
     await expect(createAxiosClient({ baseUrl, adapter }).request({ path: 'health', auth: 'public' }))
       .resolves.toBe(data)
   })
 
   it.each([null, {}, { success: true }, { success: false, data: 1 },
     { success: true, data: 1, meta: [] }])('rejects malformed envelopes', async data => {
-    const adapter: AxiosAdapter = async config => response(config, data)
+    const adapter: AxiosAdapter = async config => Promise.resolve(response(config, data))
     await expect(createAxiosClient({ baseUrl, adapter }).request({ path: 'health', auth: 'public' }))
       .rejects.toMatchObject({ kind: 'invalid-response' })
   })
 
   it('does not retry a timed out write', async () => {
-    const adapter = vi.fn<AxiosAdapter>(async () => { throw new AxiosError('raw secret', 'ECONNABORTED') })
+    const adapter = vi.fn<AxiosAdapter>(async () => { return Promise.reject(new AxiosError('raw secret', 'ECONNABORTED')) })
     await expect(createAxiosClient({ baseUrl, adapter }).request({
       path: 'datasets', method: 'POST', auth: 'public', data: { example: true },
     })).rejects.toMatchObject({ kind: 'timeout' })
@@ -172,4 +177,15 @@ describe('error normalization', () => {
     expect(normalized.fieldErrors).toBeUndefined()
     if (status === 500) expect(normalized.message).not.toContain('server detail')
   })
+})
+
+it.each(['/workspaces/example', '/projects/example', '/datasets/example'])('accepts 204 for DELETE %s', async path => {
+  const api = createAxiosClient({ baseUrl, readToken: () => 'token', adapter: config => Promise.resolve({ ...response(config, ''), status: 204 }) })
+  await expect(api.request<void>({ path, method: 'DELETE', auth: 'session' })).resolves.toBeUndefined()
+})
+
+it('rejects an unexpected 204 when the caller requires a response body', async () => {
+  const api = createAxiosClient({ baseUrl, readToken: () => 'token', adapter: config => Promise.resolve({ ...response(config, ''), status: 204 }) })
+  await expect(api.request({ path: '/workspaces', method: 'POST', auth: 'session', requireBody: true }))
+    .rejects.toMatchObject({ kind: 'invalid-response', status: 204 })
 })

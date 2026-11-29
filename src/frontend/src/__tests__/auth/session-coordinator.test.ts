@@ -1,3 +1,4 @@
+import { requireDefined } from '../../utils/required-value'
 /// <reference types="node" />
 import 'fake-indexeddb/auto'
 import { File as NodeFile } from 'node:buffer'
@@ -9,9 +10,9 @@ import { UploadDraftDatabase } from '../../repositories/datasets/upload-draft.da
 import { ApiError } from '../../lib/api-error'
 import { createSessionStorage } from '../../lib/session-storage'
 import { createSessionCoordinator } from '../../services/auth/session-coordinator'
-import type { LoginRequestDto, LoginResult, RefreshResult } from '../../types/auth/auth.types'
-import type { StoredSession } from '../../types/auth/session.types'
-import type { CurrentUser } from '../../types/users/user.types'
+import type { LoginRequestDto, LoginResult, RefreshResult } from '../../types'
+import type { StoredSession } from '../../types'
+import type { CurrentUser } from '../../types'
 
 const token = (account = 'a', exp = 20) => `e30.${btoa(JSON.stringify({ sub: account, exp })).replace(/=/g, '')}.c2ln`
 const session = (account = 'a', exp = 20): StoredSession => ({
@@ -20,7 +21,7 @@ const session = (account = 'a', exp = 20): StoredSession => ({
 const profile = (account = 'a'): CurrentUser => ({ id: account, email: 'test@example.com', firstName: 'Test', lastName: 'User', role: 'analyst', status: 'active', avatarUrl: null })
 const loginResult = (account = 'a', exp = 20): LoginResult => ({
   session: session(account, exp), expiresAtMs: exp * 1000,
-  user: { id: account, email: 'test@example.com', firstName: 'Test', lastName: 'User', role: 'analyst' },
+  user: { id: account, email: 'test@example.com', role: 'analyst' },
 })
 const deferred = <T>() => {
   let resolve!: (value: T) => void
@@ -28,7 +29,7 @@ const deferred = <T>() => {
   const promise = new Promise<T>((yes, no) => { resolve = yes; reject = no })
   return { promise, resolve, reject }
 }
-const failure = (kind: 'http' | 'network' | 'timeout' | 'invalid-response', status?: number) => new ApiError({ kind, status, message: 'Test failure' })
+const failure = (kind: 'http' | 'network' | 'timeout' | 'invalid-response', status?: number) => new ApiError({ kind, ...(status === undefined ? {} : { status }), message: 'Test failure' })
 
 const setup = (stored?: StoredSession) => {
   let time = 10000
@@ -38,18 +39,71 @@ const setup = (stored?: StoredSession) => {
     getStorage: () => ({ getItem: key => records.get(key) ?? null, setItem: (key, value) => { records.set(key, value) }, removeItem: key => { records.delete(key) } }),
   })
   if (stored) storage.write(stored)
-  const getMe = vi.fn(async () => profile())
+  const getMe = vi.fn(async () => Promise.resolve(profile()))
   const logout = vi.fn(async () => {})
-  const login = vi.fn<(input: LoginRequestDto) => Promise<LoginResult>>(async () => loginResult())
-  const refresh = vi.fn(async (): Promise<RefreshResult> => ({ accessToken: token('a', 40), accountId: 'a', expiresAtMs: 40000 }))
-  const health = vi.fn(async () => ({ available: true }))
-  const bindSession = vi.fn<(accessToken: string) => { getMe: typeof getMe; logout: typeof logout }>(() => ({ getMe, logout }))
+  const deleteMe = vi.fn(async () => {})
+  const login = vi.fn<(input: LoginRequestDto) => Promise<LoginResult>>(async () => Promise.resolve(loginResult()))
+  const refresh = vi.fn<(input: { refresh_token: string }) => Promise<RefreshResult>>(async () => Promise.resolve(({ accessToken: token('a', 40), refreshToken: 'rotated-refresh', accountId: 'a', expiresAtMs: 40000 })))
+  const health = vi.fn(async () => Promise.resolve(({ available: true })))
+  const bindSession = vi.fn<(accessToken: string) => { getMe: typeof getMe; logout: typeof logout; deleteMe: typeof deleteMe }>(() => ({ getMe, logout, deleteMe }))
   const clearSessionCache = vi.fn()
   const coordinator = createSessionCoordinator({ storage, auth: { login, refresh }, health: { check: health }, bindSession, clearSessionCache, now: () => time })
-  return { coordinator, storage, records, getMe, logout, login, refresh, health, bindSession, clearSessionCache, setTime: (next: number) => { time = next } }
+  return { coordinator, storage, records, getMe, logout, deleteMe, login, refresh, health, bindSession, clearSessionCache, setTime: (next: number) => { time = next } }
 }
 
 describe('session coordinator', () => {
+  it('clears the session after account deletion succeeds', async () => {
+    const s = setup(session())
+    await s.coordinator.restore()
+    await s.coordinator.deleteAccount()
+    expect(s.deleteMe).toHaveBeenCalledOnce()
+    expect(s.coordinator.getSnapshot().phase).toBe('anonymous')
+    expect(s.storage.read()).toEqual({ status: 'empty' })
+  })
+
+  it('preserves the session when account deletion is rejected', async () => {
+    const s = setup(session())
+    await s.coordinator.restore()
+    s.deleteMe.mockRejectedValueOnce(failure('http', 403))
+    await expect(s.coordinator.deleteAccount()).rejects.toMatchObject({ status: 403 })
+    expect(s.coordinator.getSnapshot().phase).toBe('authenticated')
+    expect(s.storage.read().status).toBe('valid')
+    expect(s.deleteMe).toHaveBeenCalledOnce()
+  })
+
+  it('does not clear a replacement session when an old account deletion finishes', async () => {
+    const s = setup(session())
+    await s.coordinator.restore()
+    const pending = deferred<void>()
+    s.deleteMe.mockReturnValueOnce(pending.promise)
+    const deleting = s.coordinator.deleteAccount()
+    await s.coordinator.signOut()
+    s.login.mockResolvedValueOnce(loginResult('b'))
+    await s.coordinator.signIn({ email: 'b@example.test', password: 'test-only' })
+    pending.resolve()
+    await deleting
+    expect(s.coordinator.getSnapshot()).toMatchObject({ phase: 'authenticated', accountId: 'b' })
+  })
+
+  it('accepts a Google session only after checking its active profile', async () => {
+    const s = setup()
+    await s.coordinator.restore()
+    await s.coordinator.signInWithGoogle({ accessToken: token(), refreshToken: 'google-refresh' })
+    expect(s.getMe).toHaveBeenCalledOnce()
+    expect(s.login).not.toHaveBeenCalled()
+    expect(s.coordinator.getSnapshot()).toMatchObject({ phase: 'authenticated', accountId: 'a', user: { source: 'profile' } })
+    expect(s.storage.read()).toMatchObject({ status: 'valid', session: { refreshToken: 'google-refresh' } })
+  })
+
+  it('does not save Google credentials for a mismatched profile', async () => {
+    const s = setup()
+    await s.coordinator.restore()
+    s.getMe.mockResolvedValueOnce(profile('other'))
+    await expect(s.coordinator.signInWithGoogle({ accessToken: token(), refreshToken: 'google-refresh' })).rejects.toThrow('không khớp')
+    expect(s.coordinator.getSnapshot().phase).toBe('anonymous')
+    expect(s.storage.read()).toEqual({ status: 'empty' })
+  })
+
   it('restores empty storage without private API and keeps a stable snapshot', async () => {
     const s = setup()
     await s.coordinator.restore()
@@ -69,7 +123,7 @@ describe('session coordinator', () => {
     await work
     expect(s.coordinator.getSnapshot()).toMatchObject({ phase: 'authenticated', accountId: 'a', user: { source: 'profile' } })
     expect(s.bindSession).toHaveBeenCalledWith(token())
-    expect(s.coordinator.draftAccess.read()).toMatchObject({ accountId: 'a', expiresAtMs: 20000 })
+    expect(s.coordinator.draftAccess.read()).toMatchObject({ accountId: 'a', expiresAtMs: 604810000 })
   })
 
   it('uses login user without me or fabricated profile fields', async () => {
@@ -77,7 +131,7 @@ describe('session coordinator', () => {
     await s.coordinator.restore()
     await s.coordinator.signIn({ email: 'test@example.com', password: ' x ' })
     expect(s.getMe).not.toHaveBeenCalled()
-    expect(s.login.mock.calls[0][0].password).toBe(' x ')
+    expect(requireDefined(s.login.mock.calls[0], 'session-coordinator.test.ts:81')[0].password).toBe(' x ')
     const snapshot = s.coordinator.getSnapshot()
     expect(snapshot).toMatchObject({ phase: 'authenticated', user: { source: 'login' } })
     expect(JSON.stringify(snapshot)).not.toContain('accessToken')
@@ -99,12 +153,13 @@ describe('session coordinator', () => {
     expect(s.login).toHaveBeenCalledTimes(1)
   })
 
-  it.each([401, 403, 404])('ends restored session for me HTTP %s', async status => {
+  it.each([[401, 'awaiting-consent'], [403, 'awaiting-consent'], [404, 'local-limited']] as const)(
+    'preserves restored credentials when me returns HTTP %s', async (status, phase) => {
     const s = setup(session())
     s.getMe.mockRejectedValueOnce(failure('http', status))
     await s.coordinator.restore()
-    expect(s.coordinator.getSnapshot()).toMatchObject({ phase: 'anonymous', error: { kind: 'http', status } })
-    expect(s.storage.read()).toEqual({ status: 'empty' })
+    expect(s.coordinator.getSnapshot()).toMatchObject({ phase, error: { kind: 'http', status } })
+    expect(s.storage.read()).toMatchObject({ status: 'valid', session: { accountId: 'a' } })
     expect(s.refresh).not.toHaveBeenCalled()
   })
 
@@ -115,11 +170,12 @@ describe('session coordinator', () => {
     expect(s.coordinator.getSnapshot().phase).toBe('anonymous')
   })
 
-  it('clears malformed me and corrupt storage', async () => {
+  it('keeps credentials on malformed me response and clears only corrupt storage', async () => {
     const s = setup(session())
     s.getMe.mockRejectedValueOnce(failure('invalid-response'))
     await s.coordinator.restore()
-    expect(s.coordinator.getSnapshot().phase).toBe('anonymous')
+    expect(s.coordinator.getSnapshot().phase).toBe('local-limited')
+    expect(s.storage.read()).toMatchObject({ status: 'valid', session: { accountId: 'a' } })
     const broken = setup()
     broken.records.set('data-quality.auth.v1', '{bad')
     await broken.coordinator.restore()
@@ -134,13 +190,13 @@ describe('session coordinator', () => {
     expect(s.coordinator.draftAccess.read()).toMatchObject({ accountId: 'a' })
   })
 
-  it('treats exact expiry as blocked and coalesces health calls without refreshing', async () => {
+  it('treats access expiry as remote-auth blocked but keeps local draft access and coalesces health', async () => {
     const s = setup(session())
     await s.coordinator.restore()
     s.setTime(19999)
     expect(s.coordinator.draftAccess.read()).not.toBeNull()
     s.setTime(20000)
-    expect(s.coordinator.draftAccess.read()).toBeNull()
+    expect(s.coordinator.draftAccess.read()).toMatchObject({ accountId: 'a', expiresAtMs: 604810000 })
     const pending = deferred<{ available: boolean }>()
     s.health.mockReturnValueOnce(pending.promise)
     const jobs = [s.coordinator.checkSession(), s.coordinator.checkSession(), s.coordinator.checkSession()]
@@ -151,7 +207,7 @@ describe('session coordinator', () => {
     expect(s.refresh).not.toHaveBeenCalled()
   })
 
-  it('renews only after consent, binds candidate token to me and keeps refresh token', async () => {
+  it('renews only after consent, binds candidate token to me and stores the rotated refresh token', async () => {
     const s = setup(session('a', 5))
     await s.coordinator.restore()
     expect(s.coordinator.getSnapshot().phase).toBe('awaiting-consent')
@@ -159,13 +215,25 @@ describe('session coordinator', () => {
     s.refresh.mockReturnValueOnce(pending.promise)
     const work = s.coordinator.confirmRenewal(true)
     const duplicate = s.coordinator.confirmRenewal(true)
-    expect(s.coordinator.draftAccess.read()).toBeNull()
-    pending.resolve({ accessToken: token('a', 40), accountId: 'a', expiresAtMs: 40000 })
+    expect(s.coordinator.draftAccess.read()).toMatchObject({ accountId: 'a', expiresAtMs: 604810000 })
+    pending.resolve({ accessToken: token('a', 40), refreshToken: 'rotated-refresh', accountId: 'a', expiresAtMs: 40000 })
     await Promise.all([work, duplicate])
     expect(s.refresh).toHaveBeenCalledTimes(1)
     expect(s.bindSession).toHaveBeenCalledWith(token('a', 40))
-    expect(s.storage.read()).toMatchObject({ session: { accessToken: token('a', 40), refreshToken: 'test-refresh-a' } })
+    expect(s.storage.read()).toMatchObject({ session: { accessToken: token('a', 40), refreshToken: 'rotated-refresh' } })
     expect(s.coordinator.getSnapshot()).toMatchObject({ phase: 'authenticated', user: { source: 'profile' } })
+  })
+
+  it('uses the rotated refresh token on the next renewal', async () => {
+    const s = setup(session('a', 5))
+    await s.coordinator.restore()
+    await s.coordinator.confirmRenewal(true)
+    s.setTime(40000)
+    await s.coordinator.checkSession()
+    s.refresh.mockResolvedValueOnce({ accessToken: token('a', 80), refreshToken: 'rotated-again', accountId: 'a', expiresAtMs: 80000 })
+    await s.coordinator.confirmRenewal(true)
+    expect(requireDefined(s.refresh.mock.calls[1], 'session-coordinator.test.ts:180')[0]).toEqual({ refresh_token: 'rotated-refresh' })
+    expect(s.storage.read()).toMatchObject({ session: { accessToken: token('a', 80), refreshToken: 'rotated-again' } })
   })
 
   it('declines without refresh and clears access and cache', async () => {
@@ -178,24 +246,30 @@ describe('session coordinator', () => {
     expect(s.clearSessionCache).toHaveBeenCalled()
   })
 
-  it.each([false, 'network', 'payload'])('ends expired session when health is unavailable: %s', async state => {
+  it.each([false, 'network', 'payload'])('keeps expired-access session when health is unavailable: %s', async state => {
     const s = setup(session('a', 5))
     if (state === false) s.health.mockResolvedValueOnce({ available: false })
     else s.health.mockRejectedValueOnce(failure(state === 'network' ? 'network' : 'invalid-response'))
     await s.coordinator.restore()
-    expect(s.coordinator.getSnapshot().phase).toBe('anonymous')
+    expect(s.coordinator.getSnapshot().phase).toBe('local-limited')
+    expect(s.storage.read()).toMatchObject({ status: 'expired', session: { accountId: 'a', refreshToken: 'test-refresh-a' } })
     expect(s.refresh).not.toHaveBeenCalled()
   })
 
-  it.each(['b', 'expired', 'network', 'me'])('ends failed renewal: %s', async state => {
+  it.each(['b', 'expired', 'network', 'me'])('handles failed renewal by auth vs outage result: %s', async state => {
     const s = setup(session('a', 5))
     await s.coordinator.restore()
     if (state === 'network') s.refresh.mockRejectedValueOnce(failure('network'))
     else if (state === 'me') s.getMe.mockRejectedValueOnce(failure('http', 500))
-    else s.refresh.mockResolvedValueOnce({ accessToken: token(state === 'b' ? 'b' : 'a', 5), accountId: state === 'b' ? 'b' : 'a', expiresAtMs: 5000 })
+    else s.refresh.mockResolvedValueOnce({ accessToken: token(state === 'b' ? 'b' : 'a', 5), refreshToken: 'rotated-refresh', accountId: state === 'b' ? 'b' : 'a', expiresAtMs: 5000 })
     await expect(s.coordinator.confirmRenewal(true)).rejects.toBeDefined()
-    expect(s.coordinator.getSnapshot().phase).toBe('anonymous')
-    expect(s.storage.read()).toEqual({ status: 'empty' })
+    if (state === 'network' || state === 'me') {
+      expect(s.coordinator.getSnapshot().phase).toBe('local-limited')
+      expect(s.storage.read()).toMatchObject({ status: state === 'network' ? 'expired' : 'valid', session: { accountId: 'a' } })
+    } else {
+      expect(s.coordinator.getSnapshot().phase).toBe('anonymous')
+      expect(s.storage.read()).toEqual({ status: 'empty' })
+    }
   })
 
   it('rechecks expiry after a slow me response, including outage', async () => {
@@ -206,7 +280,8 @@ describe('session coordinator', () => {
     s.setTime(20000)
     pending.reject(failure('network'))
     await work
-    expect(s.coordinator.getSnapshot().phase).toBe('awaiting-consent')
+    expect(s.coordinator.getSnapshot().phase).toBe('local-limited')
+    expect(s.storage.read()).toMatchObject({ status: 'expired', session: { accountId: 'a' } })
   })
 
   it('does not accept an already expired login token', async () => {
@@ -217,7 +292,8 @@ describe('session coordinator', () => {
     expect(s.coordinator.getSnapshot().phase).toBe('anonymous')
   })
 
-  it.each([401, 403, 404])('does not turn explicit me rejection %s into renewal when time crosses exp', async status => {
+  it.each([[401, 'awaiting-consent'], [403, 'awaiting-consent'], [404, 'local-limited']] as const)(
+    'retains session on me response %s after access token expires in flight', async (status, phase) => {
     const s = setup(session())
     const pending = deferred<CurrentUser>()
     s.getMe.mockReturnValueOnce(pending.promise)
@@ -225,7 +301,8 @@ describe('session coordinator', () => {
     s.setTime(20000)
     pending.reject(failure('http', status))
     await work
-    expect(s.coordinator.getSnapshot().phase).toBe('anonymous')
+    expect(s.coordinator.getSnapshot().phase).toBe(phase)
+    expect(s.storage.read()).toMatchObject({ status: 'expired', session: { accountId: 'a' } })
     expect(s.health).not.toHaveBeenCalled()
   })
 
@@ -241,13 +318,14 @@ describe('session coordinator', () => {
     expect(s.health).not.toHaveBeenCalled()
   })
 
-  it('clears credentials if persisting a renewed session fails', async () => {
+  it('keeps the renewed session locally limited if persistence temporarily fails', async () => {
     const s = setup(session('a', 5))
     await s.coordinator.restore()
     vi.spyOn(s.storage, 'write').mockImplementationOnce(() => { throw new ApiError({ kind: 'storage', message: 'write failed' }) })
     await expect(s.coordinator.confirmRenewal(true)).rejects.toMatchObject({ kind: 'storage' })
-    expect(s.coordinator.draftAccess.read()).toBeNull()
-    expect(s.storage.read()).toEqual({ status: 'empty' })
+    expect(s.coordinator.getSnapshot().phase).toBe('local-limited')
+    expect(s.coordinator.draftAccess.read()).toMatchObject({ accountId: 'a' })
+    expect(s.storage.read()).toMatchObject({ status: 'expired', session: { accountId: 'a' } })
   })
 
   it('invalidates draft subscriptions synchronously on logout and binds revoke to old token', async () => {
@@ -279,7 +357,7 @@ describe('session coordinator', () => {
     await s.coordinator.signOut()
     s.login.mockResolvedValueOnce(loginResult('b'))
     await s.coordinator.signIn({ email: 'test@example.com', password: 'x' })
-    pending.resolve({ accessToken: token('a', 40), accountId: 'a', expiresAtMs: 40000 })
+    pending.resolve({ accessToken: token('a', 40), refreshToken: 'rotated-refresh', accountId: 'a', expiresAtMs: 40000 })
     await work
     expect(s.coordinator.getSnapshot().accountId).toBe('b')
   })
@@ -364,12 +442,12 @@ describe('runtime connects services, session coordinator and IndexedDB', () => {
   it('aborts a real draft transaction when the coordinator logs out', async () => {
     const db = new UploadDraftDatabase(`runtime-abort-${crypto.randomUUID()}`)
     const s = setup(session())
-    const adapter: AxiosAdapter = async config => ({
+    const adapter: AxiosAdapter = async config => Promise.resolve(({
       config, status: 200, statusText: 'OK', headers: new AxiosHeaders(),
       data: { success: true, data: config.url?.endsWith('/users/me')
-        ? { _id: 'a', email: 'test@example.com', first_name: 'Test', last_name: 'User', role: 'analyst', status: 'active' }
+        ? { id: 'a', email: 'test@example.com', firstName: 'Test', lastName: 'User', role: 'analyst', status: 'active' }
         : { message: 'Đăng xuất thành công' } },
-    })
+    }))
     const runtime = createAppRuntime({ client: { baseUrl: 'http://localhost:3000/api/v1', adapter }, database: db, storage: s.storage, clearSessionCache: vi.fn(), now: () => 10000 })
     try {
       await runtime.coordinator.restore()
@@ -391,9 +469,9 @@ describe('runtime connects services, session coordinator and IndexedDB', () => {
     const adapter = vi.fn<AxiosAdapter>(async config => {
       const data = config.url?.endsWith('/auth/login')
         ? { access_token: token(account), refresh_token: `test-refresh-${account}`, expires_in: 900,
-          user: { id: account, email: 'test@example.com', first_name: 'Test', last_name: 'User', role: 'analyst' } }
+          user: { id: account, email: 'test@example.com', firstName: 'Test', lastName: 'User', role: 'analyst' } }
         : { message: 'Đăng xuất thành công' }
-      return { config, status: 200, statusText: 'OK', headers: new AxiosHeaders(), data: { success: true, data } }
+      return Promise.resolve({ config, status: 200, statusText: 'OK', headers: new AxiosHeaders(), data: { success: true, data } })
     })
     const runtime = createAppRuntime({ client: { baseUrl: 'http://localhost:3000/api/v1', adapter }, database: db, storage: base.storage, clearSessionCache: vi.fn(), now: () => 10000 })
     try {
@@ -409,7 +487,7 @@ describe('runtime connects services, session coordinator and IndexedDB', () => {
       expect(await runtime.drafts.list()).toEqual([])
       await expect(runtime.drafts.readFile(draft.id)).rejects.toMatchObject({ code: 'DRAFT_NOT_FOUND' })
       const logoutRequests = adapter.mock.calls.filter(([config]) => config.url?.endsWith('/auth/logout'))
-      expect(logoutRequests[0][0].headers.get('Authorization')).toBe(`Bearer ${token('a')}`)
+      expect(requireDefined(logoutRequests[0], 'session-coordinator.test.ts:425')[0].headers.get('Authorization')).toBe(`Bearer ${token('a')}`)
       await runtime.coordinator.signOut()
       account = 'a'
       await runtime.coordinator.signIn({ email: 'test@example.com', password: 'x' })
@@ -424,18 +502,18 @@ describe('runtime connects services, session coordinator and IndexedDB', () => {
       const data = config.url?.endsWith('/health')
         ? { status: 'ok', services: { mongodb_atlas: { status: 'connected' } } }
         : config.url?.endsWith('/auth/refresh')
-          ? { access_token: token('a', 40), expires_in: 900 }
-          : { _id: 'a', email: 'test@example.com', first_name: 'Test', last_name: 'User', role: 'analyst', status: 'active' }
-      return { config, status: 200, statusText: 'OK', headers: new AxiosHeaders(), data: { success: true, data } }
+          ? { access_token: token('a', 40), refresh_token: 'rotated-refresh', expires_in: 900 }
+          : { id: 'a', email: 'test@example.com', firstName: 'Test', lastName: 'User', role: 'analyst', status: 'active' }
+      return Promise.resolve({ config, status: 200, statusText: 'OK', headers: new AxiosHeaders(), data: { success: true, data } })
     })
     const runtime = createAppRuntime({ client: { baseUrl: 'http://localhost:3000/api/v1', adapter }, database: db, storage: s.storage, clearSessionCache: vi.fn(), now: () => 10000 })
     try {
       await runtime.coordinator.restore()
-      expect(runtime.coordinator.draftAccess.read()).toBeNull()
+      expect(runtime.coordinator.draftAccess.read()).toMatchObject({ accountId: 'a' })
       await runtime.coordinator.confirmRenewal(true)
       const meRequest = adapter.mock.calls.find(([config]) => config.url?.endsWith('/users/me'))![0]
       expect(meRequest.headers.get('Authorization')).toBe(`Bearer ${token('a', 40)}`)
-      expect(runtime.coordinator.draftAccess.read()).toMatchObject({ accountId: 'a', expiresAtMs: 40000 })
+      expect(runtime.coordinator.draftAccess.read()).toMatchObject({ accountId: 'a', expiresAtMs: 604810000 })
     } finally { runtime.dispose(); await db.delete() }
   })
 })
