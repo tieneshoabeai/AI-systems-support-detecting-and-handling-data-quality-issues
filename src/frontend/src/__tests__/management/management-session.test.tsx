@@ -48,7 +48,7 @@ it('reports a missing project without navigating to it', () => {
 it('ignores rename/remove submissions without a matching dialog and rejects a blank rename', () => {
   const hook = renderHook(() => usePreviewSessionModel({}, appearance), { wrapper })
   const before = store.getState()
-  act(() => { hook.result.current.submitRename('ignored'); hook.result.current.confirmRemove() })
+  act(() => { void hook.result.current.submitRename('ignored'); void hook.result.current.confirmRemove() })
   expect(store.getState()).toBe(before)
   const project = requireDefined(before.projects[0], 'project')
   act(() => hook.result.current.run('rename', { kind: 'project', id: project.id, name: project.name }))

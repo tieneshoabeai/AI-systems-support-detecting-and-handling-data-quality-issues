@@ -3,7 +3,7 @@ import { createAnalysisService } from '../../services/processing/analysis.servic
 import type { ApiClient, ApiRequestOptions } from '../../types/api/api.types'
 
 it('parses the evidence endpoint request into the generated API route, scoped query and session auth', async () => {
-  const request = vi.fn(async (_options: ApiRequestOptions) => ({
+  const request = vi.fn<(options: ApiRequestOptions) => Promise<unknown>>(async () => ({
     items: [],
     meta: { limit: 10, hasMore: false, nextCursor: null },
   }))

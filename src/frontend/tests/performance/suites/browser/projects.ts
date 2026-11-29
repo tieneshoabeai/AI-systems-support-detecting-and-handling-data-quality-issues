@@ -65,8 +65,8 @@ export default async function () {
     await page.goto(base + '/auth/login', { timeout })
     const form = page.locator('form[aria-label="Đăng nhập"]')
     try {
-      await form.locator('#login-email').fill(email!, { timeout })
-      await form.locator('#login-password').fill(password!, { timeout })
+      await form.locator('#login-email').fill(email, { timeout })
+      await form.locator('#login-password').fill(password, { timeout })
     } catch {
       throw new Error('Không nhập được thông tin vào form đăng nhập.')
     }

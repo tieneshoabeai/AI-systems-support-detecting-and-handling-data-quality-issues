@@ -232,7 +232,7 @@ it('uses HTTP status to distinguish pending metadata from a PDF through the sess
   await expect(service.downloadReport('p1', 'r1')).resolves.toEqual({ status: 'pending', metadata: { status: 'queued' } })
   await expect(service.downloadReport('p1', 'r1')).resolves.toEqual({ status: 'ready', file })
   expect(request).toHaveBeenCalledWith(expect.objectContaining({
-    url: 'https://example.test/api/v1/projects/p1/report/r1/file', responseType: 'blob', signal: expect.any(AbortSignal),
+    url: 'https://example.test/api/v1/projects/p1/report/r1/file', responseType: 'blob', signal: expect.any(AbortSignal) as unknown,
   }))
 })
 

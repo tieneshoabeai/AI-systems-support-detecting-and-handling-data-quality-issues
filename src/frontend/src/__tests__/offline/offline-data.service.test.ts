@@ -10,7 +10,7 @@ const harness = () => {
   const values = new Map<string, { payload: unknown; savedAt: number }>()
   const reads = {
     read: vi.fn(async (key: string) => values.get(key)),
-    save: vi.fn(async (key: string, payload: unknown, _bytes: number) => {
+    save: vi.fn(async (key: string, payload: unknown) => {
       values.set(key, { payload, savedAt: 1234 })
       return 1234
     }),
@@ -31,7 +31,7 @@ const harness = () => {
 it('serves a successful cached workspace response during network outage and reports both timestamps', async () => {
   const { localData, reads } = harness()
   let offline = false
-  const client: ApiClient = { request: async <T,>(_request: ApiRequestOptions) => {
+  const client: ApiClient = { request: async <T,>() => {
     if (offline) throw new ApiError({ kind: 'network', message: 'offline' })
     return { items: [{ id: 'w1' }] } as T
   } }

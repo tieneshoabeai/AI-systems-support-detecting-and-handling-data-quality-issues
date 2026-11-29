@@ -629,8 +629,8 @@ export function* buildHolographicCoreProductModel(
     const geometries = new Set<THREE.BufferGeometry>()
     const materials = new Set<THREE.Material>()
     model.traverse(object => {
-      if (!isDrawable(object)) return
       if (object instanceof THREE.InstancedMesh) object.dispose()
+      if (!isDrawable(object)) return
       geometries.add(object.geometry)
       const entries = Array.isArray(object.material) ? object.material : [object.material]
       entries.forEach(material => materials.add(material))

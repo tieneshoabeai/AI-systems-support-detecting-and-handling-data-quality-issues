@@ -9,7 +9,7 @@ const emptyPage = { items: [], meta: { limit: 20, hasMore: false, nextCursor: nu
 
 afterEach(cleanup)
 
-function service(respond: () => unknown | Promise<unknown> = () => undefined) {
+function service(respond: () => unknown = () => undefined) {
   const listEvidenceSamples = vi.fn(async () => await respond())
   return { listEvidenceSamples } as unknown as AnalysisService
 }
@@ -43,7 +43,7 @@ it('distinguishes an empty saved-samples result from a failed request and retrie
 
   const failedList = vi.fn<AnalysisService['listEvidenceSamples']>()
     .mockRejectedValueOnce(new Error('Máy chủ tạm thời không khả dụng'))
-    .mockResolvedValueOnce(emptyPage as never)
+    .mockResolvedValueOnce(emptyPage)
   const failedService = { listEvidenceSamples: failedList } as unknown as AnalysisService
   render(<AnalysisEvidenceSamples runId={runId} findingId={findingId} service={failedService} />)
   fireEvent.click(screen.getByRole('button', { name: 'Xem samples' }))

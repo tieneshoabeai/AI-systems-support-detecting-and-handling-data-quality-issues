@@ -310,7 +310,7 @@ it('shares a concurrent create and reports a saved project when only the list re
   const results = await Promise.all([store.createProject(input), store.createProject(input)])
 
   for (const result of results) {
-    expect(result).toMatchObject({ persisted: true, message: expect.stringContaining('chưa tải lại được danh sách') })
+    expect(result).toMatchObject({ persisted: true, message: expect.stringContaining('chưa tải lại được danh sách') as unknown })
   }
   expect(request.mock.calls.filter(([r]) => r.method === 'POST').map(([r]) => r.path))
     .toEqual(['/workspaces/w1/projects', '/projects/p1/datasets/upload'])

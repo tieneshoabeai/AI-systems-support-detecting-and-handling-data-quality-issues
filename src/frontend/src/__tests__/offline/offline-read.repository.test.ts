@@ -12,7 +12,7 @@ const setup = () => {
   const database = new OfflineReadDatabase(`offline-read-test-${crypto.randomUUID()}`)
   databases.push(database)
   let scope: DraftAccess | null = { accountId: 'account-a', generation: 1, expiresAtMs: Date.now() + 60_000 }
-  const access = { read: () => scope, subscribe: (_listener: () => void) => () => {} }
+  const access = { read: () => scope, subscribe: () => () => {} }
   return {
     database,
     access,

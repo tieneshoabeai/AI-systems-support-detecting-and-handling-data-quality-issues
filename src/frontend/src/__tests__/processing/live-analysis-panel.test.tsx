@@ -153,7 +153,7 @@ it('posts feedback for the selected data quality finding and refreshes only that
   expect(await within(finding).findByRole('table')).toBeDefined()
   expect(request).toHaveBeenCalledWith(expect.objectContaining({
     path: evidencePath,
-    params: expect.objectContaining({ findingId: 'DQ-01:Email' }),
+    params: expect.objectContaining({ findingId: 'DQ-01:Email' }) as unknown,
   }))
 
   fireEvent.click(within(finding).getByText('Feedback'))

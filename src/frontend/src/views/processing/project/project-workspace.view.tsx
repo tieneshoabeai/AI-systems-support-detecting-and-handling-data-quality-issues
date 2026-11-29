@@ -19,7 +19,8 @@ import { ProjectHeaderSkeleton, ProjectSceneSkeleton } from '../../../components
 import { firstRecordQuery } from '../../../services/processing/dataset.service'
 import type { DatasetPreview } from '../../../types/processing/dataset-records.types'
 import { ProcessingDataContext } from '../../application/processing-data-context'
-import { ProjectPanelResize, useProjectPanelMove } from './sections/project-panel-controls'
+import { ProjectPanelResize } from './sections/project-panel-controls'
+import { useProjectPanelMove } from './sections/use-project-panel-grip'
 import { useManagementStore } from '../../../hooks/management/use-management-store'
 
 // Project chrome and actions stay in this view; Dataset3DView owns scene interactions.

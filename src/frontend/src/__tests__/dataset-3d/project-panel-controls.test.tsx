@@ -1,7 +1,8 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useCallback, useState } from 'react'
 import { expect, it } from 'vitest'
-import { ProjectPanelResize, useProjectPanelMove } from '../../views/processing/project/sections/project-panel-controls'
+import { ProjectPanelResize } from '../../views/processing/project/sections/project-panel-controls'
+import { useProjectPanelMove } from '../../views/processing/project/sections/use-project-panel-grip'
 
 function PanelFixture() {
   const [panel, setPanel] = useState<HTMLElement | null>(null)

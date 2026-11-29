@@ -124,7 +124,8 @@ const frontendLayers = {
 }
 
 export default defineConfig([
-  globalIgnores(['dist', '.agents/**']),
+  // openapi.ts và services-type do scripts/generate-swagger-types.mjs sinh ra, không sửa tay.
+  globalIgnores(['dist', '.agents/**', 'src/lib/openapi.ts', 'src/types/services-type/**']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [
@@ -170,6 +171,11 @@ export default defineConfig([
     languageOptions: {
       globals: globals.node,
     },
+  },
+  {
+    // act(async () => …) và mock async không cần await trong thân hàm.
+    files: ['src/__tests__/**/*.{ts,tsx}'],
+    rules: { '@typescript-eslint/require-await': 'off' },
   },
   {
     files: ['src/**/*.{ts,tsx}'],
