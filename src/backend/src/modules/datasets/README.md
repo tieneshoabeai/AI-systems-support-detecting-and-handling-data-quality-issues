@@ -1,101 +1,87 @@
-# DATASETS INGESTION MODULE SPECIFICATION & OVERVIEW
+# Module `datasets` — Nhập CSV, Lược Đồ, Bản Ghi
 
-## 1. Tổng quan & Vị trí trong Hệ sinh thái (Overview & System Context)
-Module `datasets` là cổng tiếp nhận dữ liệu đầu vào (Ingestion Gateway) của toàn bộ nền tảng Data Quality. Module này chịu trách nhiệm tiếp nhận các tệp dữ liệu bảng thô (CSV/Excel) với kích thước từ vài chục đến hàng trăm megabytes, xác thực tính hợp lệ, tính toán tính toàn vẹn và phân phối dữ liệu an toàn vào hạ tầng lưu trữ mà không làm suy giảm hiệu năng hay tràn bộ nhớ máy chủ.
+Sở hữu toàn bộ dữ liệu thô: collection `datasets` (metadata) + `datasetrecords` (từng dòng) + tệp CSV gốc trên Storage. Là nguồn thật cho `data-view` (đọc bản ghi qua `RECORD_QUERY_PORT`) và `analysis` (quét toàn bộ bản ghi). Một dự án tối đa một dataset. Template: Simple, 20 tệp `.ts`.
 
-- **Vị trí trong hệ thống:**
-  - **Đầu vào (Input):** Người dùng (`Editor` hoặc `Owner`) tải lên tệp CSV/Excel qua REST API Multipart Form.
-  - **Hạ tầng lưu trữ:** Tệp thô nguyên bản được lưu trữ trên **Cloudflare R2**; Từng dòng dữ liệu sau phân tách được lưu vào **MongoDB Atlas** (`dataset_records`).
-  - **Đầu ra (Output):** Phát sự kiện `DATASET_INGESTED` vào bảng `outbox_events` để kích hoạt dựng đồ thị nguồn gốc dữ liệu bên **LineageModule** và phục vụ hiển thị trên **DataViewModule**.
+## 1. Vị trí và vai trò
 
----
+- Đường dẫn: `src/backend/src/modules/datasets/`
+- Template: Simple (phẳng/service-based, 20 tệp `.ts`).
+- Sở hữu: collection `datasets`, `datasetrecords` (insert-only, unique index `{ dataset_id: 1, row_index: 1 }`) và tệp CSV gốc trên Storage (`raw_files/${datasetId}.csv`).
+- Cung cấp: `DatasetsRepository`, `DATASET_REPOSITORY_PORT`, `RECORD_QUERY_PORT`, `SchemaInferenceService`, `DatasetPolicyLoader` (qua `DatasetsModule`), cùng `DatasetsService`, entity `Dataset`, `COLUMN_DATA_TYPES`, `stableColumnKey`, các hằng giới hạn (`MAX_FILE_BYTES`, `MAX_COLUMNS`, `IMPORT_BATCH_SIZE`, `SAMPLE_ROWS_CAP`), `makeFinding`, `coerceBoolean`, `isBlankValue` (qua [`index.ts`](./index.ts)).
+- Phụ thuộc: `projects` (`ProjectsModule`, `PROJECT_ACCESS_PORT` kiểm tra dự án & bật/tắt `hasDataset`, `ProjectScopePolicyLoader` cho route `:projectId`), `workspaces` (`WorkspacesModule`, `WORKSPACE_ACCESS_PORT` kiểm tra hạn ngạch `checkWorkspaceUploadQuota` & cộng/trừ `incrementStorageUsed`), `audit` (`AUDIT_LOGGER_PORT` từ `@Global() AuditModule` ghi `DATASET_FILE_DOWNLOADED`), `shared` (`StorageModule` / `STORAGE_PORT`, `OutboxModule` / `OUTBOX_PORT`, `TRANSACTION_PORT`, `DOMAIN_EVENT_HANDLER_REGISTRY`, `PROJECT_OUTBOX_EVENTS` / `DATASET_OUTBOX_EVENTS`, `JwtAuthGuard`, `PoliciesGuard`, keyset cursor `decodeRecordCursor` / `encodeRecordCursor`, `resolveMongoSession`).
+- Được dùng bởi: `data-view` (`DatasetsModule`, `DATASET_REPOSITORY_PORT`, `RECORD_QUERY_PORT`, `DatasetPolicyLoader`, `coerceBoolean`, `isBlankValue`), `analysis` (`DatasetsModule`, `DATASET_REPOSITORY_PORT`, `RECORD_QUERY_PORT`).
 
-## 2. Kiến trúc & Luồng Dữ liệu Trực quan (Architecture & Data Flow)
-Hệ thống sử dụng cơ chế **Truyền phát đa nhánh song song (Multiplexing Stream)**: tệp tải lên được đọc theo từng phân đoạn (chunk-by-chunk) qua `busboy`, nhân bản thành 3 nhánh xử lý độc lập đồng thời trong RAM (duy trì mức tiêu thụ RAM $\le 20\text{ MB}$):
+## 2. Cây thư mục đầy đủ (20 tệp `.ts`)
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Client as Người dùng (Editor/Owner)
-    participant Ctrl as DatasetsController
-    participant Svc as DatasetsService
-    participant R2 as Cloudflare R2
-    participant Mongo as MongoDB Atlas
-    participant Outbox as Outbox Queue
-
-    Client->>Ctrl: POST /projects/:id/datasets/upload (Multipart Stream)
-    Ctrl->>Svc: Điều phối luồng dữ liệu (Multiplexing Stream)
-    
-    par Nhánh 1: Tính toán Checksum
-        Svc->>Svc: SHA-256 on-the-fly (file_checksum)
-    and Nhánh 2: Lưu trữ tệp thô
-        Svc->>R2: Stream Upload raw_files/{id}_{name} (Kiểm tra Quota 10GB)
-    and Nhánh 3: Phân tích & Nạp CSDL
-        Svc->>Svc: Suy luận Schema (100 dòng đầu: type, null_count)
-        Svc->>Mongo: bulkWrite theo mẻ 1.000 dòng vào dataset_records
-    end
-
-    Svc->>Mongo: Ghi Metadata vào collection datasets
-    Svc->>Outbox: Ghi sự kiện DATASET_INGESTED (để Lineage xử lý)
-    Svc-->>Client: Trả về Metadata Dataset & Cấu trúc Schema
+```text
+datasets/
+├── datasets.controller.ts               # @Controller() bare, 6 route đường dẫn đầy đủ (upload busboy, đọc, tải tệp, xóa)
+├── datasets.service.ts                  # DatasetsService: 9 method ingest CSV 2 đoạn, đọc schema/tệp, xóa, cascade
+├── schema-inference.service.ts          # SchemaInferenceService: suy kiểu cột, missingCount, isPii, columnIssues
+├── dataset-finding.service.ts           # DatasetFindingService: gom & sắp xếp phát hiện lỗi cấu trúc/dữ liệu CSV
+├── datasets.repository.ts               # Hiện thực DATASET_REPOSITORY_PORT (Mongoose, updateById khóa ở INGESTING)
+├── record-query.repository.ts           # Hiện thực RECORD_QUERY_PORT (listAllRecords, listRecords, queryRecords, getColumnStats/Values*)
+├── dataset.schema.ts                    # DatasetSchema (columns, column_issues, findings, storage_released, index)
+├── dataset-record.schema.ts             # DatasetRecordSchema insert-only (dataset_id, row_index, props c0..cN)
+├── dataset.mapper.ts                    # toDatasetEntity (reconstitute), toColumnPersistence
+├── dataset.response.ts                  # toDatasetResponse (ẩn storageKey khỏi phản hồi JSON)
+├── datasets.types.ts                    # Entity Dataset, COLUMN_DATA_TYPES, stableColumnKey, hằng giới hạn, sự kiện, port
+├── datasets.utils.ts                    # assertCsvMagicBytes, unsupportedFileType, validationError, newHexId
+├── csv-delimiter.util.ts                # SUPPORTED_DELIMITER ',', assertCommaDelimitedCsv, stripBom
+├── pii-heuristic.util.ts                # inferPiiFlags, isLikelyPiiColumnName (từ khóa tên cột Việt/Anh đã bỏ dấu)
+├── finding.util.ts                      # makeFinding, compareFindingsBySeverity, kiểu DatasetFinding
+├── value-coercion.util.ts               # coerceValue, coerceBoolean, parseDateAsVietnamTime (Asia/Ho_Chi_Minh)
+├── dataset-policy.loader.ts             # DatasetPolicyLoader nạp dataset theo :id chống IDOR
+├── cascade-dataset-event.subscriber.ts  # Đăng ký consumer 'cascade-project-datasets' nhận PROJECT_DELETED
+├── datasets.module.ts                   # Khai báo 2 schema, DatasetsController, 3 service, 2 repository, loader, subscriber
+└── index.ts                             # Public contract của module
 ```
 
----
+## 3. Mô hình nghiệp vụ, cổng và dịch vụ phụ trợ
 
-## 3. Khái niệm Cốt lõi & Mô hình Nghiệp vụ (Domain Model & Invariants)
+- Entity `Dataset` & hằng giới hạn ([`datasets.types.ts`](./datasets.types.ts)): vòng đời `INGESTING -> READY | FAILED`. `Dataset.create()` kiểm tra chỉ nhận `.csv`, bắt buộc có header, `fileSizeBytes <= MAX_FILE_BYTES` (50 MB = `52428800`), `MAX_COLUMNS` (`1000`), `IMPORT_BATCH_SIZE` (`5000`), `SAMPLE_ROWS_CAP` (`500`); khóa cột bất biến `c{i}` (`stableColumnKey`); `markReady()` chốt lược đồ & phát `DATASET_EVENTS.INGESTED`, `markFailed()` ghi trạng thái lỗi.
+- Ràng buộc CSV, ép kiểu & PII ([`csv-delimiter.util.ts`](./csv-delimiter.util.ts), [`value-coercion.util.ts`](./value-coercion.util.ts), [`pii-heuristic.util.ts`](./pii-heuristic.util.ts)): chỉ nhận dấu phẩy `,` (`assertCommaDelimitedCsv` từ chối tệp phân cách bằng `;`, `\t`, `|`; `stripBom` gỡ BOM UTF-8 ở cột đầu); `coerceValue` ép chuỗi CSV sang `number`, `boolean`, `date` (múi giờ `Asia/Ho_Chi_Minh`) ngay lúc ghi để khớp BSON type trong MongoDB; `inferPiiFlags` gắn cờ `isPii` tự động theo tên cột (có danh sách từ khóa loại trừ như `company_name`, `ten_cong_ty`).
+- Cổng truy vấn bản ghi ([`record-query.repository.ts`](./record-query.repository.ts)): hiện thực `RECORD_QUERY_PORT` (`listAllRecords`, `resolveColumnKey`, `listRecords`, `queryRecords`, `getColumnStats`, `getColumnValues`, `getColumnValuesBatch` — trong đó `analysis` gọi `listAllRecords`, còn `data-view` gọi `listRecords`, `queryRecords`, `getColumnStats`, `getColumnValuesBatch`), mọi phân trang dùng keyset cursor trên `(row_index, _id)`, không dùng `skip`.
+- Ingest CSV hai đoạn & xóa dây chuyền ([`datasets.service.ts`](./datasets.service.ts), [`cascade-dataset-event.subscriber.ts`](./cascade-dataset-event.subscriber.ts)):
+  - Đoạn A chạy ngoài transaction (tránh vượt trần ~16 MB `TransactionTooLarge` của MongoDB): vừa `uploadStream` tệp gốc lên `STORAGE_PORT` vừa parse `fast-csv` 2 pha (giữ `SAMPLE_ROWS_CAP` dòng đầu suy schema, sau đó ép kiểu và chèn lô `IMPORT_BATCH_SIZE`). Đoạn B chạy trong một transaction (`TRANSACTION_PORT`): cập nhật dataset `READY` + `projects.setHasDataset(projectId, true)` + `workspaces.incrementStorageUsed` + ghi `DATASET_OUTBOX_EVENTS.INGESTED` vào `OUTBOX_PORT` (strict). Khi lỗi, `cleanupOnFailure` xóa tệp trên Storage + xóa `datasetrecords` đã ghi dở và chuyển `Dataset` sang `FAILED`.
+  - `CascadeDatasetEventSubscriber` đăng ký consumer `'cascade-project-datasets'` lắng nghe `PROJECT_OUTBOX_EVENTS.DELETED`, gọi `DatasetsService.handleEvent` → `cascadeProjectDatasets` để xóa mềm dataset + xóa `datasetrecords`, dọn tệp R2 (`fileExists` phân biệt tệp đã xóa với lỗi R2 để ném `StorageCleanupError` cho Inbox retry) và trừ `storage_used` đúng một lần nhờ cờ `storage_released`.
+- Service phụ trợ trong module:
+  - [`schema-inference.service.ts`](./schema-inference.service.ts) (`SchemaInferenceService`): suy luận `dataType` (`number`/`boolean`/`date`/`string` với ngưỡng `0.8`), đếm `missingCount`, gắn cờ `isPii` tự động và phát hiện lỗi tên cột header (`empty_name`, `whitespace_only`, `duplicate_name`).
+  - [`dataset-finding.service.ts`](./dataset-finding.service.ts) (`DatasetFindingService`): chuyển lỗi tên cột (mức `high`), dòng trống và dấu phẩy không bọc ngoặc kép thành danh sách `DatasetFinding` kèm vị trí dòng/cột cụ thể, gộp và sắp xếp theo mức độ nghiêm trọng.
 
-### 3.1. Phân tách Thực thể Dữ liệu (Separation of Concerns)
-Nhằm tối ưu hóa hiệu năng đọc/ghi, cấu trúc dữ liệu được phân rã thành hai collection độc lập:
-- **`datasets` (Metadata):** Lưu thông tin mô tả, kích thước byte, số dòng, trạng thái kiểm tra tính toàn vẹn (`file_checksum`), cấu trúc lược đồ các cột (`columns`: tên cột, kiểu dữ liệu, số lượng null) và liên kết với Project.
-- **`dataset_records` (Data Rows):** Lưu từng dòng dữ liệu thô dạng JSON (`raw_data`) kèm chỉ số thứ tự `row_index` để phục vụ phân trang con trỏ (Keyset Pagination) tốc độ cao ở các module sau.
+## 4. Method của `DatasetsService` ([`datasets.service.ts`](./datasets.service.ts) — 9 method)
 
-### 3.2. Quy tắc Nghiệp vụ Bất biến (Invariants)
-- **Zero In-Memory Storage:** Không bao giờ nạp toàn bộ tệp vào RAM hoặc ghi tệp tạm vào ổ đĩa cục bộ của máy chủ (ngăn ngừa nguy cơ cạn kiệt tài nguyên hệ thống).
-- **Hạn mức Lưu trữ (Storage Quota):** Bắt buộc gọi `StorageService.checkUploadQuota()` trước và trong khi stream. Từ chối yêu cầu ngay lập tức với HTTP 413 nếu chạm ngưỡng 10GB của Cloudflare R2.
-- **Toàn vẹn Dữ liệu (Checksum Integrity):** `file_checksum` phải khớp chính xác với chuỗi băm SHA-256 tính trực tiếp từ luồng byte thô.
-- **Tính Bền vững & Dọn dẹp (Fault Tolerance Rollback):** Nếu việc upload lên R2 gặp sự cố hoặc tệp CSV hỏng cấu trúc giữa chừng, hệ thống tự động xóa sạch toàn bộ các bản ghi đã nạp dở dang trong `dataset_records` để tránh dữ liệu rác.
+| Method | Mô tả |
+|---|---|
+| `cascadeProjectDatasets(projectId, workspaceId?)` | Xóa mềm dataset + xóa `datasetrecords`, dọn tệp CSV trên Storage và trừ `storage_used` một lần duy nhất (`storage_released`) khi dự án bị xóa. |
+| `handleEvent(eventType, payload)` | Điểm vào nhận envelope `PROJECT_DELETED` từ `CascadeDatasetEventSubscriber` và ủy quyền sang `cascadeProjectDatasets`. |
+| `deleteDataset(id)` | Xóa mềm dataset + xóa `datasetrecords`, gỡ cờ `hasDataset` của dự án và trừ `storage_used` của workspace trong cùng một transaction (`TRANSACTION_PORT`). |
+| `ingestDatasetStream(params)` | Kiểm tra định dạng `.csv`/magic bytes/hạn ngạch, stream tệp lên Storage song song với parse `fast-csv` ép kiểu 2 pha (Đoạn A) và chốt `READY` + outbox `DATASET_INGESTED` trong transaction (Đoạn B); `params = { projectId, fileStream, fileName, mimeType, contentLength? }`. |
+| `mapPropsToOriginalNames(columns, props)` | Ánh xạ bản đồ ô từ khóa ổn định `c0..cN` về `originalName` của từng cột (`null` nếu thiếu). |
+| `downloadDatasetFile(id)` | Kiểm tra ObjectId và mở stream tải tệp CSV gốc từ `STORAGE_PORT` kèm metadata phục vụ ghi audit. |
+| `getDatasetById(id)` | Tra cứu entity `Dataset` đang hoạt động theo `id` (`NotFoundError` nếu không có hoặc đã xóa mềm). |
+| `getDatasetByProjectId(projectId)` | Lấy entity `Dataset` hiện hành của dự án (trả `null` nếu dự án chưa có dataset). |
+| `getDatasetSchema(id)` | Trả danh sách cột `DatasetColumn[]` (`c0..cN`, kiểu dữ liệu, `originalName`, `missingCount`, `isPii`) của dataset. |
 
----
+## 5. Route đầy đủ ([`datasets.controller.ts`](./datasets.controller.ts) — 6 route, `@Controller()` bare)
 
-## 4. Ma trận Phân quyền & Bảo mật (Access Control & Security)
+| Phương thức | Đường dẫn đầy đủ | Bảo vệ | Mô tả |
+|---|---|---|---|
+| POST | `/api/v1/projects/:projectId/datasets/upload` | JWT + `ProjectScopePolicyLoader` (`Create`) | Streaming upload tệp CSV duy nhất qua `busboy` (giới hạn 50 MB, F4.1, 201). |
+| GET | `/api/v1/projects/:projectId/datasets` | JWT + `ProjectScopePolicyLoader` (`Read`) | Lấy thông tin dataset hiện hành của dự án (F4.2). |
+| GET | `/api/v1/datasets/:id` | JWT + `DatasetPolicyLoader` (`Read`) | Chi tiết dataset, ẩn `storageKey` qua `toDatasetResponse` (F4.3). |
+| DELETE | `/api/v1/datasets/:id` | JWT + `DatasetPolicyLoader` (`Delete`) | Xóa mềm dataset + giải phóng cờ `hasDataset` của dự án và hạn ngạch workspace (F4.5, 204). |
+| GET | `/api/v1/datasets/:id/file` | JWT + `DatasetPolicyLoader` (`Read`) | Tải tệp gốc `.csv` dạng stream trực tiếp, ghi audit `DATASET_FILE_DOWNLOADED` (FILE-01). |
+| GET | `/api/v1/datasets/:id/schema` | JWT + `DatasetPolicyLoader` (`Read`) | Xem lược đồ cột với khóa ổn định `c0..cN` (F4.6). |
 
-| Hành động | Quyền tối thiểu | Cơ chế kiểm tra bảo mật |
-| :--- | :---: | :--- |
-| **Upload Dataset** | `Editor` | `JwtAuthGuard` + `PoliciesGuard` (Quyền sửa trên Workspace sở hữu Project) |
-| **Xem Chi tiết & Metadata** | `Viewer` | `JwtAuthGuard` + `PoliciesGuard` (Quyền đọc dữ liệu trong Workspace) |
-| **Đổi tên / Cập nhật mô tả** | `Editor` | `JwtAuthGuard` + `PoliciesGuard` (Chỉ cập nhật thông tin mô tả, không sửa file gốc) |
-| **Xóa Dataset (Soft Delete)** | `Editor` | `JwtAuthGuard` + `PoliciesGuard` (Cập nhật `deleted_at`, giải phóng cờ `has_dataset`) |
+## 6. Bất biến và cấm kỵ
 
----
+- Chỉ nhận `.csv` (kiểm tra đuôi tệp, chặn MIME Excel, kiểm tra magic bytes `PK`/OOXML, OLE2, NUL), dấu phân cách bắt buộc là `,`, có header, tối đa 50 MB / 1000 cột; mỗi dự án gắn tối đa một dataset hoạt động (`project.hasDataset`).
+- Bản chụp bất biến sau khi nạp: không có route sửa giá trị ô, tên cột, tên dataset hay cờ PII; `DatasetsRepository.updateById` chỉ cập nhật tài liệu đang ở `status: 'INGESTING'`; `datasetrecords` là insert-only.
+- Khóa cột `c{i}` bất biến theo vị trí cột gốc; `storageKey` bị loại bỏ ở mọi phản hồi JSON (`toDatasetResponse`), chỉ dùng nội bộ khi tải/xóa tệp.
+- Xóa trực tiếp (`deleteDataset`) và Đoạn B khi nạp (`ingestDatasetStream`) bắt buộc chạy trong transaction (`TRANSACTION_PORT`); cascade xóa dự án dùng cờ `storage_released` để không trừ trùng dung lượng khi retry.
+- Module khác chỉ import qua [`index.ts`](./index.ts), không import sâu tệp nội bộ.
 
-## 5. Đặc tả Giao tiếp & Sự kiện (API & Event Contracts)
+## 7. Test liên quan
 
-### 5.1. REST API Endpoints
-| Method | Endpoint | Input | Output Chính | Mô tả Nghiệp vụ |
-| :---: | :--- | :--- | :--- | :--- |
-| `POST` | `/api/v1/projects/:projectId/datasets/upload` | `multipart/form-data` | `IDataset` (JSON) | Tiếp nhận file stream, phân nhánh lưu trữ và nạp dữ liệu |
-| `GET` | `/api/v1/datasets/:id` | Route Param `id` | `IDataset` (JSON) | Trả về thông tin tệp, tổng số dòng và schema các cột |
-| `PATCH` | `/api/v1/datasets/:id` | `UpdateDatasetDto` | `IDataset` (JSON) | Chỉnh sửa tên hiển thị và mô tả nghiệp vụ |
-| `DELETE` | `/api/v1/datasets/:id` | Route Param `id` | `{ message: string }` | Đánh dấu xóa mềm, ẩn khỏi danh sách truy vấn |
-
-### 5.2. Sự kiện Bất đồng bộ (Asynchronous Events)
-- **`DATASET_INGESTED`**: Phát sinh ngay sau khi nạp thành công.
-  - *Payload tóm tắt:* `{ dataset_id, project_id, file_checksum, row_count, storage_key }`.
-  - *Mục đích:* Báo hiệu cho `OutboxProcessorWorker` đồng bộ tạo Node `Dataset` trên đồ thị phả hệ Neo4j AuraDB.
-
----
-
-## 6. Đánh đổi Kỹ thuật & Lịch sử Phiên bản (Trade-offs & Changelog)
-
-### 6.1. Đánh đổi Kỹ thuật (Technical Trade-offs)
-- **Suy luận Schema trên 100 dòng đầu:** Thay vì quét toàn bộ hàng triệu dòng (gây nghẽn CPU và tăng độ trễ lên hàng chục giây), hệ thống chỉ lấy mẫu 100 dòng đầu tiên để suy luận kiểu dữ liệu (`number`, `string`, `date`, `boolean`). Đánh đổi: Có xác suất nhỏ suy luận sai nếu 100 dòng đầu toàn giá trị rỗng.
-- **BulkWrite 1.000 bản ghi/mẻ:** Cân bằng tối ưu giữa kích thước gói tin gửi qua mạng tới MongoDB Atlas và mức tiêu thụ bộ nhớ đệm Node.js.
-
-### 6.2. Lịch sử Thay đổi (Change Log)
-- `v1.1.0` (2026-10-24):
-  - *Thay đổi gì:* Tái cấu trúc tài liệu theo chuẩn kiến trúc trực quan, bổ sung sơ đồ Mermaid và ma trận bảo mật.
-  - *Lý do:* Nâng cao chất lượng tài liệu giúp người xem hiểu toàn diện luồng hoạt động mà không cần đọc code.
-  - *Ảnh hưởng:* Cập nhật tài liệu kỹ thuật, không ảnh hưởng đến mã nguồn thực thi.
-- `v1.0.0` (2026-10-23):
-  - *Thay đổi gì:* Hoàn thành triển khai Ingestion Multiplexing Stream, Schema Inference và kiểm thử.
-  - *Lý do:* Hiện thực hóa Sprint B2 theo yêu cầu kỹ thuật.
+`test/unit/datasets/`, `test/integration/record-query.spec.ts`, `test/e2e/dataset-dataview.e2e-spec.ts`.

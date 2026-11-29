@@ -1,14 +1,17 @@
 import { NestFactory } from '@nestjs/core';
 import { Logger, RequestMethod } from '@nestjs/common';
+import { IoAdapter } from '@nestjs/platform-socket.io';
 import { ConfigService } from '@nestjs/config';
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import helmet from 'helmet';
+import cookieParser from 'cookie-parser';
 import * as fs from 'fs';
 import * as path from 'path';
 import { AppModule } from './app.module';
-import { AllExceptionsFilter } from './shared/filters/all-exceptions.filter';
-import { TransformInterceptor } from './shared/interceptors/transform.interceptor';
-import { LoggingInterceptor } from './shared/interceptors/logging.interceptor';
+import { AllExceptionsFilter } from './shared/interfaces/filters/all-exceptions.filter';
+import { useRedisAdapterIfConfigured } from './shared/infrastructure/adapters/redis-io.adapter';
+import { TransformInterceptor } from './shared/interfaces/interceptors/transform.interceptor';
+import { LoggingInterceptor } from './shared/interfaces/interceptors/logging.interceptor';
 
 async function bootstrap(): Promise<void> {
   const logger = new Logger('Bootstrap');
@@ -41,6 +44,8 @@ async function bootstrap(): Promise<void> {
     AppModule,
     httpsOptions ? { httpsOptions } : {}
   );
+  const realtimeAdapter = await useRedisAdapterIfConfigured(app);
+  if (realtimeAdapter === 'memory') app.useWebSocketAdapter(new IoAdapter(app));
   const config = app.get(ConfigService);
 
   const port = config.get<number>('PORT', 3000);
@@ -52,7 +57,10 @@ async function bootstrap(): Promise<void> {
 
   // 1. Trust Proxy cho Cloudflare (Nhận diện chính xác X-Forwarded-Proto: https và CF-Connecting-IP)
   if (cloudflareProxyTrust) {
-    app.getHttpAdapter().getInstance().set('trust proxy', 1);
+    const httpInstance = app.getHttpAdapter().getInstance() as {
+      set?: (key: string, value: unknown) => void;
+    };
+    httpInstance.set?.('trust proxy', 1);
   }
 
   // 2. Security Headers (Helmet với HSTS và Content Security Policy)
@@ -67,7 +75,11 @@ async function bootstrap(): Promise<void> {
     })
   );
 
-  // 3. CORS (Hỗ trợ truy cập từ frontend local, domain chỉ định, và domain *.trycloudflare.com)
+  // 3. Cookie Parser — BẮT BUỘC cho Google OAuth (đọc cookie `google_oauth_state`).
+  //    Express 5 có `res.cookie()` native nhưng `req.cookies` chỉ có khi đăng ký middleware này.
+  app.use(cookieParser());
+
+  // 4. CORS (Hỗ trợ truy cập từ frontend local, domain chỉ định, và domain *.trycloudflare.com)
   app.enableCors({
     origin: (requestOrigin: string | undefined, callback: (err: Error | null, allow?: boolean) => void) => {
       if (!requestOrigin || corsOrigin === '*' || process.env.NODE_ENV === 'development') {
@@ -87,21 +99,24 @@ async function bootstrap(): Promise<void> {
     allowedHeaders: ['Content-Type', 'Authorization', 'X-Requested-With', 'CF-Connecting-IP', 'CF-Ray'],
   });
 
-  // 4. Global Prefix (/api/v1) - Loại trừ endpoint health check phục vụ monitoring
+  // 5. Global Prefix (/api/v1) - Loại trừ endpoint health check phục vụ monitoring
   app.setGlobalPrefix(apiPrefix, {
-    exclude: [{ path: 'health', method: RequestMethod.GET }],
+    exclude: [
+      { path: 'health', method: RequestMethod.GET },
+      { path: 'health/ready', method: RequestMethod.GET },
+    ],
   });
 
-  // 5. Global Exception Filter & Response Transform Interceptor
+  // 6. Global Exception Filter & Response Transform Interceptor
   app.useGlobalFilters(new AllExceptionsFilter());
   app.useGlobalInterceptors(new TransformInterceptor(), new LoggingInterceptor());
 
-  // 6. Swagger OpenAPI Documentation
+  // 7. Swagger OpenAPI Documentation
   const swaggerBuilder = new DocumentBuilder()
     .setTitle('AI-Driven Data Quality Management Platform API')
     .setDescription(
       'Nền tảng Full-stack Quản lý & Giám sát Chất lượng Dữ liệu có AI Hỗ trợ. ' +
-        'Cung cấp 43 RESTful endpoints cho Ingestion, Virtual Grid, Neo4j Lineage, Cryptographic Audit Chaining và AI Detection.'
+        'Cung cấp RESTful endpoints cho Ingestion, Virtual Grid, Data Quality, Notifications, Issues và AI Detection.'
     )
     .setVersion('1.0.0')
     .addBearerAuth(
@@ -119,6 +134,10 @@ async function bootstrap(): Promise<void> {
   const localListenPort = httpsOptions ? sslPort : port;
   const protocol = httpsOptions ? 'https' : 'http';
 
+  // Server mac dinh la '/' (same-origin): Swagger UI goi dung domain dang mo trang,
+  // nguoi dung mo qua tunnel thi request di qua tunnel, mo o local thi di localhost.
+  // Khong dung localhost cung giup tranh loi 'Failed to fetch' khi nguoi khac truy cap.
+  swaggerBuilder.addServer('/', 'Current origin (tu dong dung khi qua tunnel)');
   swaggerBuilder.addServer(`${protocol}://localhost:${localListenPort}`, 'Local Development Server');
 
   if (cloudflareTunnelUrl) {
@@ -134,7 +153,7 @@ async function bootstrap(): Promise<void> {
     customSiteTitle: 'Data Quality API Docs',
   });
 
-  // 7. Khởi động Lắng nghe
+  // 8. Khởi động Lắng nghe
   let actualPort = localListenPort;
   try {
     await app.listen(actualPort);
@@ -149,13 +168,14 @@ async function bootstrap(): Promise<void> {
     }
   }
 
+  logger.log(`✓ Realtime adapter: ${realtimeAdapter === 'redis' ? 'redis (Socket.IO Redis adapter)' : 'memory (single-instance)'}`);
   logger.log(`✓ Server is running at: ${protocol}://localhost:${actualPort}/${apiPrefix}`);
   logger.log(`✓ Swagger OpenAPI Docs: ${protocol}://localhost:${actualPort}/${apiPrefix}/docs`);
   logger.log(`✓ Cloudflare Proxy Trust: ${cloudflareProxyTrust ? 'ENABLED' : 'DISABLED'}`);
   logger.log(`✓ Để mở Cổng 443 ra Internet qua Cloudflare Tunnel: chạy lệnh 'pnpm run tunnel:start'`);
 }
 
-bootstrap().catch((err: unknown) => {
+bootstrap().catch((err: unknown) : void => {
   const message = err instanceof Error ? err.message : String(err);
   process.stderr.write(`Application bootstrap failed: ${message}\n`);
   process.exitCode = 1;

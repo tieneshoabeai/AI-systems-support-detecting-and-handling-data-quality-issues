@@ -1,84 +1,80 @@
-# USERS MODULE SPECIFICATION & OVERVIEW
+# Module `users` — Hồ Sơ, Phiên, Quản Trị
 
-## 1. Tổng quan & Vị trí trong Hệ sinh thái (Overview & System Context)
-Module `users` chịu trách nhiệm quản lý thông tin tài khoản người dùng, hồ sơ cá nhân và vòng đời trạng thái hoạt động trong hệ thống. Module này cung cấp thực thể định danh cốt lõi cho mọi hành vi trong nền tảng: từ việc gán quyền trong Không gian làm việc (`workspaces`), ghi nhận tác giả tạo dự án (`projects`), cho đến truy vết ai đã áp dụng quy tắc làm sạch dữ liệu.
+Sở hữu danh tính người dùng và collection `usersessions`. Là nguồn thật cho `auth` tra cứu. Cung cấp API hồ sơ cá nhân (`/users/me`) và API quản trị (`/admin/users`, phân trang keyset cursor). Template: Simple, 12 tệp `.ts`.
 
-- **Vị trí trong hệ thống:**
-  - **Cung cấp Danh tính:** Cung cấp thông tin xác thực cho `AuthModule` và thông tin thành viên cho `WorkspacesModule`.
-  - **Hạ tầng lưu trữ:** Collection `users` trên **MongoDB Atlas** với cơ chế bảo vệ trường nhạy cảm và chỉ mục một phần (Partial Unique Index).
-  - **Ràng buộc Toàn vẹn:** Tự động đồng bộ trạng thái tài khoản với bảng quản lý phiên `user_sessions`.
+## 1. Vị trí và vai trò
 
----
+- Đường dẫn: `src/backend/src/modules/users/`
+- Template: Simple (phẳng/service-based, 12 tệp `.ts`).
+- Sở hữu: collection `users` + `usersessions`.
+- Cung cấp: `USER_REPOSITORY_PORT`, `UsersService`, `UserAccessRevocationService`, entity `User` & `UserSession`, `toUserResponse` / `toUserResponses`, `USER_EVENTS` / `USER_OUTBOX_EVENTS`.
+- Được dùng bởi: `auth` (qua `AUTH_USER_LOOKUP_PORT`, `AUTH_SESSION_PORT`), `workspaces` và `projects` (tra cứu thành viên), `issues`, `notifications` và `analysis` (tra cứu tùy chọn nhận thông báo), `feedback` (lấy họ tên tác giả qua `findByIds`), `realtime` (xác thực handshake WebSocket và nhận `USER_OUTBOX_EVENTS`).
 
-## 2. Kiến trúc & Vòng đời Tài khoản Trực quan (Architecture & User Lifecycle)
-Sơ đồ trạng thái vòng đời của một tài khoản và cơ chế thu hồi phiên khi xóa mềm:
+## 2. Cây thư mục đầy đủ (12 tệp `.ts`)
 
-```mermaid
-stateDiagram-v2
-    [*] --> Active: Đăng ký thành công qua AuthModule
-    note right of Active: status = 'active'<br/>deleted_at = null
-
-    Active --> Updated: PATCH /users/me (Đổi họ tên, avatar)
-    Updated --> Active: Cập nhật thành công
-
-    Active --> Blocked: Quản trị viên khóa tài khoản
-    note right of Blocked: status = 'blocked'<br/>(Từ chối JWT ngay lập tức)
-
-    Blocked --> Active: Quản trị viên mở khóa
-
-    Active --> SoftDeleted: DELETE /users/me (Người dùng hủy tài khoản)
-    Blocked --> SoftDeleted: Xóa tài khoản
-
-    note right of SoftDeleted: deleted_at = new Date()<br/>Thu hồi toàn bộ user_sessions<br/>Giải phóng email trong Partial Unique Index
-    SoftDeleted --> [*]
+```text
+users/
+├── users.controller.ts               # @Controller('users'), 3 route /me + UpdateUserSchema (PHONE_REGEX)
+├── admin-users.controller.ts         # @Controller('admin/users'), 2 route chỉ đọc (Roles('admin')) + AdminListUsersQuerySchema
+├── users.service.ts                  # UsersService: 17 method quản lý tài khoản, hồ sơ, phiên đăng nhập
+├── user-access-revocation.service.ts # Thu hồi quyền realtime tức thì (EVENT_PUBLISHER_PORT + OUTBOX_PORT)
+├── users.repository.ts               # Hiện thực USER_REPOSITORY_PORT (User & UserSession, keyset cursor, Google, OTP reset)
+├── user.schema.ts                    # UserSchema (email/phone partial unique, password_hash & password_reset_* select:false)
+├── user-session.schema.ts            # UserSessionSchema (refresh_token_hash select:false, TTL index expires_at)
+├── user.mapper.ts                    # toUserEntity, toUserWithResetSecret, toUserSessionEntity (reconstitute)
+├── user.response.ts                  # toUserResponse, toUserResponses (ẩn passwordHash, googleId)
+├── users.types.ts                    # Entity User & UserSession, USER_ROLES, USER_STATUSES, chính sách phiên, sự kiện, port
+├── users.module.ts                   # Khai báo 2 schema, 2 controller, UsersService, UserAccessRevocationService, port
+└── index.ts                          # Public contract của module
 ```
 
----
+## 3. Mô hình nghiệp vụ và sự kiện ([`users.types.ts`](./users.types.ts), [`user-access-revocation.service.ts`](./user-access-revocation.service.ts))
 
-## 3. Khái niệm Cốt lõi & Mô hình Nghiệp vụ (Domain Model & Invariants)
+- Entity `User`: `User.create()` chuẩn hóa lowercase + trim (`normalizeEmail`), mặc định `role = 'analyst'`, `status = 'active'`, phát `USER_EVENTS.CREATED` (`user.created`); `block()`/`unblock()`/`softDelete()` đổi trạng thái và phát `user.blocked`/`user.unblocked`; `updateProfile()` kiểm tra `MAX_NAME_LENGTH` (50), `MAX_BIO_LENGTH` (500).
+- Entity `UserSession`: lưu `refreshTokenHash`, `expiresAt`, `deviceName`, `ipAddress`, `userAgent`, `isRevoked`, `rememberMe`, `lastUsedAt`; hạn phiên theo `SESSION_TTL_DAYS` (7 ngày) hoặc `REMEMBER_ME_SESSION_TTL_DAYS` (30 ngày khi `rememberMe`); `isActive()`, `isExpired()`, `touch()`, `revoke()`, `assertUsable()`.
+- Vai trò & trạng thái: `USER_ROLES = ['admin', 'analyst']`, `USER_STATUSES = ['active', 'blocked']`, `canUserLogin()` chỉ cho phép khi không bị `blocked` và `deletedAt === null`.
+- Sự kiện & thu hồi truy cập: `USER_EVENTS` (`user.created`, `user.blocked`, `user.unblocked`, `user.removed`) và `USER_OUTBOX_EVENTS` (`USER_BLOCKED`, `USER_REMOVED`). `UserAccessRevocationService` phát sự kiện tức thì qua `EVENT_PUBLISHER_PORT` để đóng socket realtime và ghi bền vững qua `OUTBOX_PORT` (`revoke` best-effort khi khóa; `revokeStrict` trong transaction + `publishImmediateNow` sau commit khi xóa mềm).
 
-### 3.1. Bảo vệ Trường Nhạy cảm (Field-level Security)
-- **Ẩn Mật khẩu Mặc định (`select: false`):** Trường `password_hash` được cấu hình ẩn ở mức Schema của Mongoose. Mọi truy vấn lấy thông tin người dùng (`find`, `findById`) đều không bao gồm trường mật khẩu trừ khi hàm xác thực nội bộ gọi tường minh `.select('+password_hash')`.
-- **Phân tách Vai trò Hệ thống vs Vai trò Workspace:** Trường `role` trong User đại diện cho vai trò toàn hệ thống (`user`, `superadmin`), hoàn toàn độc lập với vai trò cục bộ trong từng Workspace (`owner`, `editor`, `viewer`).
+## 4. Method của `UsersService` ([`users.service.ts`](./users.service.ts) — 17 method)
 
-### 3.2. Quy tắc Nghiệp vụ Bất biến (Invariants)
-- **Chuẩn hóa Xóa mềm (`deleted_at`):** Tuyệt đối không sử dụng cờ boolean `is_deleted`. Bắt buộc dùng `deleted_at: Date | null`. Mọi truy vấn nghiệp vụ thông thường mặc định bắt buộc lọc `{ deleted_at: null }`.
-- **Tái Đăng ký Email nhờ Chỉ mục Một phần (Partial Unique Index):** Nếu một tài khoản bị xóa mềm, địa chỉ email đó có thể được sử dụng lại để đăng ký tài khoản mới. Chỉ mục MongoDB Atlas:
-  `{ email: 1 }, { unique: true, partialFilterExpression: { deleted_at: null } }`.
-- **Đồng bộ Thu hồi Phiên (Cascade Session Revocation):** Khi tài khoản bị xóa mềm hoặc khóa, toàn bộ các phiên làm việc đang mở trong bảng `user_sessions` đều bị đánh dấu vô hiệu lực (`is_revoked = true`) để chặn đứng phiên truy cập ngay tức khắc.
+| Method | Mô tả |
+|---|---|
+| `createUser(data)` | Tạo tài khoản mới qua `User.create()` (dùng cho đăng ký, bootstrap), kiểm tra trùng email (`ConflictError`). |
+| `createSession(data)` | Tạo phiên đăng nhập mới qua `UserSession.create()` (lưu hash refresh token, hỗ trợ `remember_me`). |
+| `updateProfile(userId, data)` | Cập nhật họ tên, avatar, số điện thoại (kiểm tra duy nhất qua `findByPhone`), giới thiệu (`bio`). |
+| `updateNotificationPreferences(userId, enabled)` | Bật/tắt tùy chọn nhận thông báo (`notificationsEnabled`). |
+| `touchSession(sessionId, lastUsedAt)` | Cập nhật thời điểm hoạt động gần nhất của phiên. |
+| `revokeSession(userId, sessionId)` | Thu hồi một phiên đăng nhập thuộc đúng `userId`. |
+| `revokeSessionById(sessionId)` | Thu hồi một phiên đăng nhập theo `sessionId`. |
+| `revokeAllUserSessions(userId)` | Thu hồi toàn bộ phiên còn hiệu lực (khi khóa tài khoản, đổi/quên mật khẩu). |
+| `softDeleteUser(userId)` | Xóa mềm tài khoản + thu hồi toàn bộ phiên + `revokeStrict` trong cùng transaction (`TRANSACTION_PORT`), sau commit đóng socket qua `publishImmediateNow`. |
+| `blockUser(userId)` | Khóa tài khoản (`blocked`), gọi `revocation.revoke` đóng socket realtime và `revokeAllUserSessions`. |
+| `unblockUser(userId)` | Mở khóa tài khoản về `active` (không tự mở lại socket cũ). |
+| `findById(id)` | Tra cứu tài khoản theo `id`. |
+| `findByEmail(email, includePassword)` | Tra cứu tài khoản theo email đã chuẩn hóa (`normalizeEmail`). |
+| `findPaged(opts)` | Phân trang keyset cursor cho quản trị (`search`, `role`, `status`, `sortBy`, `sortOrder`, `cursor`, `limit`), không dùng `page`/`total`. |
+| `findActiveSessions(userId)` | Danh sách các phiên còn hiệu lực của người dùng. |
+| `findSessionById(sessionId)` | Tra cứu phiên đăng nhập theo `sessionId`. |
+| `findSessionByTokenHash(refreshTokenHash)` | Tra cứu phiên còn hiệu lực theo hash của refresh token. |
 
----
+## 5. Route đầy đủ (5 route)
 
-## 4. Ma trận Phân quyền (Access Control Matrix)
+| Phương thức | Đường dẫn đầy đủ | Bảo vệ | Mô tả |
+|---|---|---|---|
+| GET | `/api/v1/users/me` | JWT | Lấy hồ sơ hiện tại, không trả `passwordHash`/`googleId`. |
+| PATCH | `/api/v1/users/me` | JWT | Cập nhật họ tên, avatar, điện thoại, bio. |
+| DELETE | `/api/v1/users/me` | JWT | Xóa mềm tài khoản. |
+| GET | `/api/v1/admin/users` | JWT + `Roles('admin')` | Danh sách hồ sơ, keyset cursor (`cursor`, `sortBy`, `sortOrder`). Có audit log. |
+| GET | `/api/v1/admin/users/:id` | JWT + `Roles('admin')` | Chi tiết hồ sơ (chỉ đọc). Có audit log. |
 
-| Hành động | Quyền tối thiểu | Cơ chế bảo vệ |
-| :--- | :---: | :--- |
-| **Xem hồ sơ của tôi (`/users/me`)** | Người dùng đã đăng nhập | `JwtAuthGuard` (Lấy thông tin từ `req.user.sub`) |
-| **Cập nhật hồ sơ (`PATCH /users/me`)** | Người dùng đã đăng nhập | `JwtAuthGuard` + `ZodValidationPipe` |
-| **Xóa mềm tài khoản (`DELETE /users/me`)** | Người dùng đã đăng nhập | `JwtAuthGuard` (Đánh dấu xóa mềm và hủy session) |
+## 6. Bất biến và cấm kỵ
 
----
+- `email` duy nhất cho các tài khoản chưa xóa mềm (partial unique index, chuẩn hóa lowercase); `phone` duy nhất khi có giá trị.
+- `passwordHash`, `googleId` và các trường `password_reset_*` không bao giờ lộ qua API (`toUserResponse` lược bỏ cả ba; `user.schema.ts` chỉ đặt `select: false` cho `password_hash` và `password_reset_*`, không áp cho `google_id`).
+- Refresh token chỉ lưu hash; tra cứu bằng `findSessionByTokenHash`.
+- Block/soft-delete có hiệu lực ngay: đóng socket realtime tức thì, thu hồi phiên và `auth` kiểm tra `canUserLogin()` mỗi lần đăng nhập và mỗi lần xác thực JWT.
+- Module khác chỉ import qua [`index.ts`](./index.ts), không import sâu tệp nội bộ.
 
-## 5. Đặc tả Giao tiếp API (API Specifications)
+## 7. Test liên quan
 
-| Method | Endpoint | Quyền hạn | Input DTO | Phản hồi Chính | Mô tả Nghiệp vụ |
-| :---: | :--- | :---: | :--- | :--- | :--- |
-| `GET` | `/api/v1/users/me` | Bearer JWT | N/A | `IUser` (Không gồm password) | Lấy thông tin hồ sơ của tài khoản hiện tại |
-| `PATCH` | `/api/v1/users/me` | Bearer JWT | `UpdateUserDto` | `IUser` | Cập nhật họ, tên, thông tin hiển thị |
-| `DELETE` | `/api/v1/users/me` | Bearer JWT | N/A | `{ message }` | Xóa mềm tài khoản và thu hồi các phiên active |
-
----
-
-## 6. Đánh đổi Kỹ thuật & Lịch sử Phiên bản (Trade-offs & Changelog)
-
-### 6.1. Đánh đổi Kỹ thuật (Technical Trade-offs)
-- **Xóa mềm kết hợp Partial Index:** Việc giữ lại bản ghi sau khi xóa giúp duy trì tính toàn vẹn khóa ngoại (Foreign Key Integrity) cho các bảng lịch sử audit log, nhưng yêu cầu mọi câu lệnh tìm kiếm đều phải có điều kiện lọc `{ deleted_at: null }`.
-
-### 6.2. Lịch sử Thay đổi (Change Log)
-- `v1.2.0` (2026-10-24):
-  - *Thay đổi gì:* Nâng cấp tài liệu sang chuẩn kiến trúc trực quan, bổ sung sơ đồ Mermaid mô tả vòng đời tài khoản và giải thích cơ chế Partial Index.
-  - *Lý do:* Giúp người xem nắm bắt mô hình quản lý người dùng mà không cần đọc code.
-- `v1.1.0` (2026-10-20):
-  - *Thay đổi gì:* Chuyển đổi `UpdateUserDto` sang Zod schema, kết nối `ZodValidationPipe`.
-- `v1.0.0` (2026-10-20):
-  - *Thay đổi gì:* Khởi tạo schema User, UserSession và các endpoints hồ sơ cá nhân.
+`test/unit/users/` (entity, session), `test/e2e/users-me.e2e-spec.ts`, `test/e2e/security/authorization.e2e-spec.ts` (CASL).

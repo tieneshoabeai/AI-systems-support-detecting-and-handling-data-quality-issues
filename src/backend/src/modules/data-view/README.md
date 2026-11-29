@@ -1,93 +1,58 @@
-# DATA VIEW MODULE SPECIFICATION & OVERVIEW
+# Module `data-view` — Lưới Ảo (Virtual Grid)
 
-## 1. Tổng quan & Vị trí trong Hệ sinh thái (Overview & System Context)
-Module `data-view` là động cơ truy xuất và khám phá dữ liệu hiệu năng cao của nền tảng Data Quality. Module này được thiết kế để cấp dữ liệu thời gian thực cho giao diện Lưới Dữ liệu Ảo (Virtual Grid / Infinite Scroll), cho phép người dùng duyệt hàng triệu dòng dữ liệu với độ trễ phản hồi cực thấp ($\le 50\text{ ms}$), chỉnh sửa trực tiếp giá trị từng ô và xem biểu đồ phân phối giá trị cột (Histogram 10 khoảng).
+Lớp đọc chuyên cho bảng dữ liệu lớn: phân trang keyset, truy vấn lọc/sắp xếp/tìm kiếm, thống kê cột, dữ liệu biểu đồ. Chỉ đọc, không sở hữu collection nào — mọi bản ghi đều đọc qua `RECORD_QUERY_PORT` của module `datasets`. Dạng phẳng 7 tệp + 1 schema, không CQRS.
 
-- **Vị trí trong hệ thống:**
-  - **Đầu vào (Input):** Yêu cầu phân trang con trỏ (Cursor Pagination), yêu cầu chỉnh sửa ô (Cell Edit) hoặc yêu cầu thống kê cột từ giao diện người dùng.
-  - **Tương tác CSDL:** Thao tác trực tiếp trên MongoDB Atlas collection `dataset_records` thông qua chỉ mục kép `{ dataset_id: 1, row_index: 1 }` và các đường ống tổng hợp (Aggregation Pipelines).
-  - **Đầu ra (Output):** Danh sách dòng dữ liệu tối ưu hóa bộ nhớ (`.lean()`), con trỏ Base64 tiếp theo (`next_cursor`), và biểu đồ phân phối tần suất giá trị số.
+## 1. Vị trí và vai trò
 
----
+- Đường dẫn: `src/backend/src/modules/data-view/`
+- Loại kiến trúc: phẳng/service-based (controller + service + utils + types + schema).
+- Không sở hữu collection; đọc `dataset_records` qua `datasets`.
+- Dùng bởi: frontend Virtual Grid, trang charts, `analysis` không dùng module này.
 
-## 2. Kiến trúc & Luồng Dữ liệu Trực quan (Architecture & Data Flow)
-Hệ thống sử dụng cơ chế **Phân trang Con trỏ Keyset (Keyset / Cursor Pagination)** loại bỏ hoàn toàn hạn chế suy giảm hiệu năng của phương pháp `skip/limit` truyền thống:
+## 2. Từng tệp làm gì (7 tệp + index)
 
-```mermaid
-sequenceDiagram
-    autonumber
-    actor Client as Giao diện Virtual Grid
-    participant Ctrl as DataViewController
-    participant Svc as DataViewService
-    participant Codec as CursorCodec
-    participant Mongo as MongoDB Atlas (dataset_records)
+| Tệp | Vai trò chi tiết |
+|---|---|
+| `data-view.controller.ts` | `@Controller('datasets/:datasetId')`, 4 route. Kiểm tra `DatasetPolicyLoader` + `can(Read, Dataset)` trước khi gọi service. |
+| `data-view.service.ts` | `getRecords` (keyset), `queryRecords` (lọc/sắp xếp/tìm kiếm), `getColumnStats`, `getChartData`. Giới hạn `MAX_CHART_SAMPLE_ROWS`, `MAX_CHART_COLUMNS`. Không ghi DB. |
+| `data-view.utils.ts` | `resolveColumnKey` (chấp nhận cả tên hiển thị lẫn `c{i}` rồi đổi về `c{i}`), `decodeRowCursor`, `toSnakeStats`, `validationError`, `isObjectIdHex`. |
+| `data-view.types.ts` | `GetRecordsInput`, `QueryRecordsBodyInput`, `RecordFilterOperator` (=, !=, >, <, contains...), `DEFAULT_RECORD_LIMIT`, `MAX_RECORD_LIMIT`, `propsPath` (`props.cN`), `RecordQuery`. |
+| `data-view.chart.schema.ts` | Schema Zod cho phản hồi biểu đồ (`ChartDataResultSchema`...), dùng sinh OpenAPI Swagger (BE-07). |
+| `data-view.module.ts` | Khai báo controller + service, import `DatasetsModule` để lấy `RECORD_QUERY_PORT`. |
+| `index.ts` | Public contract: service, hằng, kiểu, schema biểu đồ, tiện ích biểu đồ dùng chung. |
 
-    rect rgb(240, 248, 255)
-        note right of Client: Luồng 1: Phân trang Keyset Cursor (<= 50ms)
-        Client->>Ctrl: GET /datasets/:id/records?cursor=eyJyb3df...&limit=100
-        Ctrl->>Svc: getRecords(datasetId, query)
-        Svc->>Codec: decodeCursor(cursor) -> row_index = 500
-        Svc->>Mongo: find({ dataset_id, row_index: { $gt: 500 } }).sort({ row_index: 1 }).limit(101).lean()
-        Mongo-->>Svc: Trả về 101 records (Plain Object)
-        Svc->>Codec: encodeCursor(record[99].row_index) -> next_cursor
-        Svc-->>Client: { data: 100 records, next_cursor, has_more: true }
-    end
+## 3. Route đầy đủ (`@Controller('datasets/:datasetId')`)
 
-    rect rgb(255, 250, 240)
-        note right of Client: Luồng 2: Thống kê & Biểu đồ Histogram
-        Client->>Ctrl: GET /datasets/:id/columns/:col/stats
-        Ctrl->>Svc: getColumnStats(datasetId, col)
-        Svc->>Mongo: Aggregation Pipeline ($facet: min, max, null_count, $bucket: 10 bins)
-        Mongo-->>Svc: Kết quả tính toán tổng hợp
-        Svc-->>Client: { min, max, mean, null_count, histogram: [ { bin, count } ] }
-    end
-```
+| Phương thức | Đường dẫn đầy đủ | Bảo vệ | Mô tả |
+|---|---|---|---|
+| GET | `/api/v1/datasets/:datasetId/records` | JWT + DatasetPolicyLoader | Keyset pagination cho Virtual Grid, trả `{ items, meta: { nextCursor, hasMore } }`; `limit` 1–500, mặc định 50 (F5.1). |
+| POST | `/api/v1/datasets/:datasetId/records/query` | JWT + DatasetPolicyLoader | Lọc/sắp xếp/tìm kiếm trên `props.cN` + keyset (F5.4). |
+| GET | `/api/v1/datasets/:datasetId/columns/:columnKey/stats` | JWT + DatasetPolicyLoader | Thống kê cột theo khóa ổn định `c{i}` (chấp nhận cả tên hiển thị) (F5.3). |
+| GET | `/api/v1/datasets/:datasetId/charts` | JWT + DatasetPolicyLoader | Histogram, box plot, Top N cho các cột (GĐ6/E1). |
 
----
+## 4. Cách phân trang và lọc
 
-## 3. Khái niệm Cốt lõi & Mô hình Nghiệp vụ (Domain Model & Invariants)
+- Keyset cursor base64url, không dùng `skip` để tránh quét O(n):
+  - cursor của port: không sort `{ row_index }`; có sort mang chữ ký sort, giá trị sort đã ép kiểu của dòng cuối và `row_index` để phá thế hoà (`shared/domain/pagination/record-keyset-cursor.ts`);
+  - service bọc thêm `{ b: 1, c, q, t }`: `q` = mã băm `filters` (đã quy về `c{i}`, không phụ thuộc thứ tự) + `search`, `t` = thời điểm cấp (`bindRecordCursor` / `unbindRecordCursor`). Port không biết lớp bọc này;
+  - cursor hỏng hoặc sinh từ sort khác → `VALIDATION_ERROR`; đổi `filters`/`search` → `VALIDATION_ERROR` `details.reason = 'cursor_query_mismatch'`; quá 24 giờ hoặc cursor dạng cũ → `details.reason = 'cursor_expired'`. Áp dụng cho cả `GET records` lẫn `POST records/query`.
+- Mọi lọc/sắp xếp đều đẩy xuống Mongo qua `props.cN`, dùng index `(dataset_id, row_index)`. Khi sort, giá trị null (hoặc không ép được kiểu) luôn xếp **cuối**, với mọi kiểu cột.
+- `resolveColumnKeyPure`: tên hiển thị -> `c{i}` trước khi truy vấn, nên đổi tên cột không vỡ API. Nhiều bộ lọc trên cùng một cột (gửi bằng `c{i}` hoặc tên hiển thị) được gom OR theo `c{i}`.
+- Cột ngày: chuỗi ngày legacy (lưu dạng chuỗi) được đọc theo cùng quy tắc nạp `coerceDate` — không có múi giờ thì hiểu là giờ Việt Nam (`dateExpr`). So sánh thứ tự trên cột số/ngày không bao giờ khớp ô trống hoặc ô không đọc được (`compareExpr`).
+- `value` của bộ lọc chỉ nhận chuỗi, số hữu hạn, boolean hoặc mảng các giá trị đó. Object như `{ "$regex": … }` bị chặn ở Zod và chặn lần nữa ở repository (chống NoSQL operator injection).
+- `getColumnStats` tính `$min/$max/$avg` trong `$group` (không kéo giá trị về Node); chỉ tính thống kê số cho cột `number`; cột hằng số trả 1 bucket.
+- Biểu đồ chỉ tổng hợp (đếm, bin, box), không trả dữ liệu thô chứa PII; giới hạn số dòng mẫu và số cột; `missing_count` dùng cùng quy tắc "trống" với bộ lọc (null, thiếu, chuỗi toàn khoảng trắng).
 
-### 3.1. Phân trang Keyset vs Phân trang Offset
-- **Hạn chế của Offset (`skip/limit`):** Khi người dùng cuộn đến dòng thứ 500.000, MongoDB buộc phải duyệt qua toàn bộ 500.000 bản ghi trước đó rồi mới lấy 100 bản ghi tiếp theo, độ phức tạp $O(N)$, gây nghẽn RAM và tăng thời gian phản hồi lên nhiều giây.
-- **Giải pháp Keyset Pagination:** Sử dụng điều kiện lọc `{ row_index: { $gt: last_seen_row_index } }` kết hợp sắp xếp `{ row_index: 1 }`. MongoDB nhảy trực tiếp đến vị trí chỉ mục B-Tree với độ phức tạp $O(1)$, giữ độ trễ truy vấn luôn $\le 50\text{ ms}$ bất kể vị trí của dòng dữ liệu trong tệp.
+## 5. Bất biến
 
-### 3.2. Quy tắc Nghiệp vụ Bất biến (Invariants)
-- **Giới hạn kích thước trang (Page Size Guard):** Tham số `limit` được giới hạn tối đa 500 bản ghi/lần gọi để bảo vệ băng thông và dung lượng bộ nhớ Node.js.
-- **Toàn vẹn Cấu trúc Cột (Cell Edit Invariant):** Việc sửa ô chỉ được phép thực hiện trên các cột đã được định nghĩa trong siêu dữ liệu `dataset.columns`. Nghiêm cấm chèn thêm trường tùy tiện làm biến dạng cấu trúc bảng.
-- **Tối ưu hóa POJO (`.lean()`):** 100% truy vấn đọc dữ liệu sử dụng `.lean()` nhằm giải phóng overhead quản lý Mongoose Document, chuyển đổi kiểu an toàn tuyệt đối theo nguyên tắc Zero Any.
+- Không ghi dữ liệu; service không import Mongoose model trực tiếp.
+- Lỗi hạ tầng không lộ stack, trả lỗi domain chuẩn.
+- Charts giới hạn `MAX_CHART_SAMPLE_ROWS` / `MAX_CHART_COLUMNS`.
+- Mỗi trang không vượt quá `MAX_RECORD_LIMIT` (500) dòng.
+- `in` với danh sách rỗng luôn khớp 0 dòng, kể cả khi gọi thẳng qua `RECORD_QUERY_PORT`.
+- Cursor chỉ dùng được với đúng truy vấn đã sinh ra nó (sort + bộ lọc + tìm kiếm) và trong 24 giờ.
+- Hợp đồng chi tiết: Phần 7 v13 mục 3.23 (DV-1…DV-17), v15 mục 3.25 (VA-3), v16 mục 3.26 (DL-1…DL-6); kế hoạch: `docs/modules/data_view_plan.md`.
 
----
+## 6. Test liên quan
 
-## 4. Ma trận Phân quyền & Bảo mật (Access Control & Security)
-
-| Hành động | Quyền tối thiểu | Cơ chế kiểm tra bảo mật |
-| :--- | :---: | :--- |
-| **Duyệt xem dữ liệu bảng** | `Viewer` | `JwtAuthGuard` + `PoliciesGuard` (Quyền đọc dữ liệu của Workspace) |
-| **Xem thống kê & Histogram** | `Viewer` | `JwtAuthGuard` + `PoliciesGuard` (Quyền đọc dữ liệu của Workspace) |
-| **Chỉnh sửa ô dữ liệu (In-place Edit)** | `Editor` | `JwtAuthGuard` + `PoliciesGuard` (Quyền chỉnh sửa nội dung tập dữ liệu) |
-
----
-
-## 5. Đặc tả Giao tiếp API (API Specifications)
-
-| Method | Endpoint | Query / Body DTO | Kết quả Phản hồi | Mục đích Nghiệp vụ |
-| :---: | :--- | :--- | :--- | :--- |
-| `GET` | `/api/v1/datasets/:id/records` | `limit`, `cursor`, `sort_by`, `sort_dir` | `{ data, next_cursor, has_more }` | Phân trang con trỏ hiển thị Virtual Grid |
-| `PATCH` | `/api/v1/datasets/:id/records/:row_index` | `{ column_name, new_value }` | `IDatasetRecord` | Cập nhật trực tiếp giá trị 1 ô tại chỉ số dòng |
-| `GET` | `/api/v1/datasets/:id/columns/:col/stats` | Route Params `:id`, `:col` | `ColumnStatsDto` | Thống kê mô tả (Null, Min, Max, Mean) & 10 khoảng Histogram |
-
----
-
-## 6. Đánh đổi Kỹ thuật & Lịch sử Phiên bản (Trade-offs & Changelog)
-
-### 6.1. Đánh đổi Kỹ thuật (Technical Trade-offs)
-- **Mã hóa Con trỏ Base64:** Con trỏ phân trang được mã hóa Base64 chứa `{ row_index, dataset_id }`. Đánh đổi: Client không thể tự ý nhảy cóc đến một trang bất kỳ (như trang 50) mà phải cuộn tuần tự theo luồng dữ liệu liên tục (Infinite Scrolling).
-- **MongoDB Aggregation `$bucket` cho Histogram:** Phép tính toán phân cụm 10 khoảng đều nhau (Equi-width Buckets) được thực hiện trực tiếp trên database server thay vì kéo dữ liệu về Node.js để tính toán, giúp tiết kiệm tối đa băng thông mạng.
-
-### 6.2. Lịch sử Thay đổi (Change Log)
-- `v1.1.0` (2026-10-24):
-  - *Thay đổi gì:* Nâng cấp tài liệu theo chuẩn tổng quan kiến trúc, bổ sung sơ đồ Mermaid minh họa luồng Keyset Cursor và cơ chế thống kê Histogram.
-  - *Lý do:* Giúp người xem nắm bắt cơ chế phân trang tốc độ cao mà không cần đọc code.
-- `v1.0.0` (2026-10-23):
-  - *Thay đổi gì:* Hoàn thành triển khai Keyset Pagination, In-place Cell Edit và Aggregation Stats.
-  - *Lý do:* Hiện thực hóa Sprint B2 theo yêu cầu kỹ thuật.
+`test/unit/datasets/data-view*.spec.ts`, `chart-data.spec.ts`, `chart-swagger-schema.spec.ts`, `test/unit/shared/record-keyset-cursor.spec.ts`, `test/e2e/dataset-dataview.e2e-spec.ts`, `test/integration/record-query.spec.ts`.

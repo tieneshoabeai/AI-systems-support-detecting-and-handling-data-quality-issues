@@ -65,6 +65,21 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 
+# Redis local snapshot (sinh ra khi chay redis-server test locally)
+dump.rdb
+*.rdb
+
 build_env.md
 .agent/
 remember/
+
+
+# Virtualenv dung cho sinh bao cao
+.venv-doc/
+
+/docs/*
+!/docs/restructures/
+!/docs/refactor/
+!/docs/frontend-handover/
+!/docs/test-reports/
+!/docs/prompt/
