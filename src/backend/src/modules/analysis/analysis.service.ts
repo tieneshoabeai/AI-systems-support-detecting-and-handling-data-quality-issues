@@ -6,6 +6,7 @@ import {
   ANALYSIS_REPOSITORY_PORT,
   type AnalysisRepositoryPort,
   RunAnalysisInput,
+  type CellEvidenceSampleKind,
 } from './analysis.types';
 import { PROJECT_ACCESS_PORT, type ProjectAccessPort } from '../projects';
 import {
@@ -55,6 +56,7 @@ import {
 import { describeColumn, evaluateImbalance, analyzeTime, skewnessOf } from './stats.util';
 import { maskSampleValue } from './analysis.utils';
 import { NotFoundError, ValidationError } from '../../shared/domain/errors';
+import { parseFindingId, toEvidenceSampleItem, type EvidenceSampleItem } from './evidence-sample.util';
 import {
   AnalysisConcurrencyGuard,
   assertAnalysisRowLimit,
@@ -62,6 +64,19 @@ import {
   resolveAnalysisMaxRows,
 } from './analysis-limit.util';
 import { AUDIT_LOGGER_PORT, type AuditLoggerPort } from '../audit';
+
+export interface ListEvidenceSamplesQuery {
+  findingId?: string;
+  kind?: CellEvidenceSampleKind;
+  column?: string;
+  limit: number;
+  cursor?: string;
+}
+
+export interface EvidenceSamplesPage {
+  items: EvidenceSampleItem[];
+  meta: { limit: number; hasMore: boolean; nextCursor: string | null };
+}
 
 /** Người gọi qua HTTP (Phần 7 v15 §3.25 VA-2). Worker nội bộ gọi KHÔNG kèm actor → không ghi audit. */
 export interface AiJobActor {
@@ -139,6 +154,7 @@ export class AnalysisService {
       analysisId: resultId,
       analysisRunId: runId,
       inputFingerprint: fingerprint,
+      jobId: jobId ?? undefined,
       dq05: result.dq05,
       dqSummary: (result as unknown as { dq_summary?: unknown }).dq_summary ?? null,
       descriptive: (result as unknown as { descriptive?: unknown }).descriptive ?? null,
@@ -1178,6 +1194,36 @@ export class AnalysisService {
     if (!result) {
       throw new NotFoundError('Chưa có kết quả phân tích cho lần chạy mới nhất');
     }
-    return this.toApiShape(result.id, run.id, result.inputFingerprint, null, null);
+    const latestJob = await this.analysisRepository.findLatestJobByRun(run.id);
+    return this.toApiShape(result.id, run.id, result.inputFingerprint, latestJob?.id ?? null, null);
+  }
+
+  /** Xem từng ô lỗi của một lần phân tích (giá trị đã che), phân trang theo con trỏ `_id`. */
+  async listEvidenceSamples(
+    analysisRunId: string,
+    query: ListEvidenceSamplesQuery,
+  ): Promise<EvidenceSamplesPage> {
+    if (!isObjectIdHex(analysisRunId)) throw new ValidationError('ID lần phân tích không hợp lệ');
+    let { kind, column } = query;
+    if (query.findingId) {
+      const filter = parseFindingId(query.findingId);
+      if ((kind && kind !== filter.kind) || (column && column !== filter.column)) {
+        throw new ValidationError('findingId không khớp bộ lọc kind/column');
+      }
+      ({ kind, column } = filter);
+    }
+    const rows = await this.analysisRepository.findEvidenceSamples({
+      runId: analysisRunId,
+      ...(kind ? { kind } : {}),
+      ...(column ? { column } : {}),
+      ...(query.cursor ? { afterId: query.cursor } : {}),
+      limit: query.limit + 1,
+    });
+    const hasMore = rows.length > query.limit;
+    const page = rows.slice(0, query.limit);
+    return {
+      items: page.map(toEvidenceSampleItem),
+      meta: { limit: query.limit, hasMore, nextCursor: hasMore ? (page.at(-1)?.id ?? null) : null },
+    };
   }
 }

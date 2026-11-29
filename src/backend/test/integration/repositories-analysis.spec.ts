@@ -372,6 +372,34 @@ describe('B2.5 — AnalysisRepository trên MongoDB thật', () => {
       );
       expect(await repo.findEvidencesByRun(runId, 2)).toHaveLength(2);
     });
+
+    it('findEvidenceSamples lọc theo run/loại/cột, phân trang bằng afterId, không trùng không sót', async () => {
+      const run = oid();
+      const ev = (over: Record<string, unknown>): Record<string, unknown> => ({
+        analysisRunId: run, projectId: oid(), datasetId: oid(), column: 'email', kind: 'missing', rowIndex: 0, ...over,
+      });
+      await repo.insertEvidences([
+        ...[0, 1, 2, 3, 4].map((rowIndex) => ev({ rowIndex })),
+        ev({ kind: 'outlier', rowIndex: 9 }),
+        ev({ column: 'age', rowIndex: 8 }),
+        ev({ analysisRunId: oid(), rowIndex: 7 }),
+      ] as never);
+      const q = { runId: run, kind: 'missing' as const, column: 'email' };
+      const p1 = await repo.findEvidenceSamples({ ...q, limit: 3 });
+      const p2 = await repo.findEvidenceSamples({ ...q, limit: 3, afterId: p1.at(-1)?.id ?? '' });
+      expect([...p1, ...p2].map((e) => e.rowIndex).sort()).toEqual([0, 1, 2, 3, 4]);
+      expect(await repo.findEvidenceSamples({ runId: run, limit: 100 })).toHaveLength(7);
+      expect(await repo.findEvidenceSamples({ runId: 'xxx', limit: 5 })).toEqual([]);
+    });
+
+    it('findLatestJobByRun trả job có attempt lớn nhất của đúng run', async () => {
+      const run = oid();
+      await repo.createJob(makeJobInput({ analysisRunId: run, attempt: 0 }) as never);
+      const last = await repo.createJob(makeJobInput({ analysisRunId: run, attempt: 2 }) as never);
+      await repo.createJob(makeJobInput({ attempt: 9 }) as never);
+      expect((await repo.findLatestJobByRun(run))?.id).toBe(last.id);
+      expect(await repo.findLatestJobByRun(oid())).toBeNull();
+    });
   });
 
   // ─── Project save ─────────────────────────────────────────────────────────

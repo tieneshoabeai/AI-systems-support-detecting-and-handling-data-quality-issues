@@ -20,7 +20,7 @@ Số tệp không tính `*.spec.ts`. Cột service đếm method public của se
 | `projects` | 16 | `ProjectsService` 18 | 1, 12 route | [README](./projects/README.md) |
 | `datasets` | 20 | `DatasetsService` 9 | 1, 6 route | [README](./datasets/README.md) |
 | `data-view` | 7 | `DataViewService` 4 | 1, 4 route | [README](./data-view/README.md) |
-| `analysis` | 42 | `AnalysisService` 6, `AnalysisReportService` 5 | 3 (analysis, report, summary), 9 route | [README](./analysis/README.md) |
+| `analysis` | 43 | `AnalysisService` 7, `AnalysisReportService` 5 | 3 (analysis, report, summary), 10 route | [README](./analysis/README.md) |
 | `feedback` | 10 | `FeedbackService` 7 | 1, 7 route | [README](./feedback/README.md) |
 | `issues` | 9 | `IssuesService` 9 | 1 (user + admin), 9 route | [README](./issues/README.md) |
 | `notifications` | 11 | `NotificationsService` 6 | 1, 5 route | [README](./notifications/README.md) |
@@ -28,7 +28,7 @@ Số tệp không tính `*.spec.ts`. Cột service đếm method public của se
 | `realtime` | 8 | `RealtimeService` 4 | 0 (WebSocket) | [README](./realtime/README.md) |
 | `audit` | 6 | `AuditService` 1 | 0 (chỉ ghi nối tiếp) | [README](./audit/README.md) |
 
-Tổng: 175 tệp `.ts`, 82 route trong `modules/` (hợp đồng API 84 route, gồm 2 route health ở `app.controller.ts`).
+Tổng: 176 tệp `.ts`, 83 route trong `modules/` (hợp đồng API 85 route, gồm 2 route health ở `app.controller.ts`).
 
 ---
 
