@@ -16,7 +16,7 @@ Hệ thống này giải quyết bài toán đó bằng 5 nguyên tắc thiết 
 
 1. **Tiếp nhận Dữ liệu Chỉ-Đọc** - Streaming Ingestion `.csv` duy nhất, mức tiêu thụ RAM ≤ 20 MB; dữ liệu bất biến. Hệ thống **không sửa, xoá hay thay đổi** bất kỳ dòng/ô nào của dataset gốc.
 2. **Khám phá & Thống kê Tốc độ cao** - Lưới dữ liệu ảo (Virtual Grid) phân trang con trỏ Keyset ≤ 50 ms cho hàng triệu dòng. Không `offset`, không `countDocuments`.
-3. **AI Cục bộ** - Mô hình ngôn ngữ lớn chạy **nội bộ** qua `vLLM`/`Ollama`, **không** gọi API bên ngoài. 5 ứng viên đã benchmark trên 9 chỉ số chất lượng.
+3. **AI Cục bộ** - Mô hình ngôn ngữ lớn chạy **nội bộ** qua `vLLM`/`Ollama`, **không** gọi API bên ngoài. 5 mô hình ứng viên đã benchmark trên 9 chỉ số chất lượng, trong đó 4 mô hình chạy đủ 20 mẫu; `gemma3:12b` (`M2`) bị loại vì 0/20 lượt thành công (nguồn `docs/test-reports`).
 4. **Vòng lặp Người dùng - AI (Human-in-the-Loop)** - Mỗi kết quả AI có khối đánh giá để người dùng nhận xét; phản hồi lưu bất biến và được dùng để **AI học lại** qua RAG few-shot động.
 5. **Sự kiện & Realtime** - **Kafka** làm event bus + hàng đợi nền (có dead-letter queue); **Socket.IO** đẩy thông báo và tiến độ tới client.
 
@@ -26,18 +26,20 @@ Hệ thống này giải quyết bài toán đó bằng 5 nguyên tắc thiết 
 
 ## 2. Bức tranh Tổng quan Kiến trúc Toàn diện
 
-Hệ thống được thiết kế theo mô hình **Modular Monolith** phân tầng rõ ràng, kết hợp lưu trữ đa mô hình (Polyglot Persistence) và phân tách giao dịch bất đồng bộ qua **Transactional Outbox Pattern**.
+Hệ thống được thiết kế theo mô hình **Modular Monolith** phân tầng rõ ràng, kết hợp lưu trữ đa mô hình (Polyglot Persistence) và phân tách giao dịch bất đồng bộ qua **Transactional Outbox Pattern**. Backend gồm 13 module phẳng, chỉ gọi nhau qua `index.ts` (xem `docs/adr/0003-all-simple-modular-monolith.md`).
+
 ## 3. Cấu trúc Thư mục & Bản đồ Kiến trúc
 
 ```text
 .
 ├── src/
-│   ├── backend/                  # NestJS API
+│   ├── backend/                   # NestJS API & worker
 │   │   ├── src/
 │   │   │   ├── main.ts            # Bootstrap HTTP server + Swagger + helmet + CORS
-│   │   │   ├── worker.ts         # Bootstrap tiến trình worker (outbox + AI + report)
+│   │   │   ├── worker.ts          # Bootstrap tiến trình worker (outbox + AI + report)
 │   │   │   ├── app.module.ts      # Root module: 13 module nghiệp vụ + hạ tầng
-│   │   │   ├── modules/           # 13 mô-đun nghiệp vụ (Clean Architecture)
+│   │   │   ├── app.controller.ts  # Health check (/health, /health/ready)
+│   │   │   ├── modules/           # 13 mô-đun nghiệp vụ
 │   │   │   │   ├── users/         # Tài khoản, phiên đăng nhập, quản trị
 │   │   │   │   ├── auth/          # JWT, refresh, Google OAuth 2.0, đặt lại mật khẩu
 │   │   │   │   ├── workspaces/    # Không gian làm việc + vai trò thành viên
@@ -51,22 +53,31 @@ Hệ thống được thiết kế theo mô hình **Modular Monolith** phân t�
 │   │   │   │   ├── overview/      # Tổng quan workspace
 │   │   │   │   ├── realtime/      # Socket.IO gateway + transport port
 │   │   │   │   └── audit/         # Nhật ký kiểm toán (append-only)
-│   │   │   ├── shared/            # Lớp cross-cutting: domain / application / infrastructure / interfaces
-│   │   │   └── test/              # 74 tệp spec (unit + arch + integration + e2e)
-│   │   ├── deploy/                # docker-compose.dev.yml, docker-compose.test.yml
-│   │   ├── scripts/               # Kịch bản vận hành, kiểm thử, benchmark
+│   │   │   └── shared/            # Lớp cross-cutting: domain / application / infrastructure / interfaces
+│   │   ├── test/                  # Kiểm thử backend: unit (kèm arch), integration, e2e, e2e-live, k6, benchmark
+│   │   ├── scripts/               # Kịch bản vận hành, kiểm thử kiến trúc, benchmark
+│   │   ├── deploy/                # Dockerfile, docker-compose.dev.yml, docker-compose.test.yml, docker-compose.e2e.yml
 │   │   └── package.json
-│   ├── plan/                      # Tài liệu kế hoạch
-│   ├── edit/                      # Tài liệu biên tập
-│   └── reports/                   # Báo cáo sinh tự động (.docx)
+│   └── frontend/                  # React 19 + TypeScript + Vite + Three.js
+│       ├── src/                   # Mã nguồn UI, hooks, services, IndexedDB, graphics 3D, __tests__ (Vitest)
+│       ├── tests/                 # Kiểm thử Playwright (e2e/) và hiệu năng (performance/)
+│       ├── public/                # Tài nguyên tĩnh
+│       ├── specs/                 # Kế hoạch kiểm thử
+│       ├── vite.config.ts
+│       └── package.json
 ├── docs/
-│   ├── restructures/              # 12 tài liệu kiến trúc + hợp đồng API v8
-│   ├── frontend-handover/         # Bàn giao API cho nhóm frontend
-│   ├── modules/                   # Đặc tả theo mô-đun
-│   ├── plan/                      # Đặc tả & kế hoạch triển khai
-│   ├── report/                    # Báo cáo công nghệ kỹ thuật
-│   └── test-reports/              # Kết quả benchmark & hiệu năng
-└── remember/                      # Ghi chú làm việc cho AI agent
+│   ├── adr/                       # Quyết định kiến trúc (ADR-0002, ADR-0003)
+│   ├── api/                       # Tài liệu luồng API (login_workflow.md)
+│   ├── frontend/                  # Đánh giá chất lượng & kế hoạch cải tiến frontend
+│   ├── frontend-handover/         # Bàn giao API & realtime cho nhóm frontend
+│   ├── modules/                   # Đặc tả kế hoạch theo mô-đun
+│   ├── prompt/                    # Kịch bản & slide thuyết trình luồng hệ thống
+│   ├── prompting/                 # Nhật ký sử dụng AI (log/)
+│   ├── refactor/                  # Kế hoạch & nhật ký tái cấu trúc
+│   ├── report/                    # Báo cáo kiến trúc, schema MongoDB, công nghệ & nghiệm thu UI 2D
+│   ├── restructures/              # Tài liệu kiến trúc & hợp đồng API (7_api_contracts_v8.md, ...)
+│   └── test-reports/              # Báo cáo kiểm thử 9 tầng & kết quả benchmark mô hình AI
+└── README.md
 ```
 ## 4. Công nghệ & Thư viện Sử Dụng
 
@@ -82,7 +93,7 @@ Hệ thống được thiết kế theo mô hình **Modular Monolith** phân t�
 | Object Storage | AWS SDK v3 (S3) | - | Cloudflare R2, fallback local `storage/` |
 | Realtime | Socket.IO | 4.8.x | WebSocket gateway, phòng theo user/project/analysis |
 | Event Bus | KafkaJS | 2.2.x | Kafka broker + consumer (tuỳ chọn) |
-| Cache / Lease | ioredis | 6.x | Redis cho lease hàng đợi AI job, rate limit |
+| Realtime scale-out | ioredis | 6.x | Redis cho Socket.IO adapter (tuỳ chọn) |
 | Auth | Passport JWT + bcrypt | - | Access/refresh token, hash mật khẩu |
 | Báo cáo | PDFKit | 0.20.x | Sinh báo cáo PDF kết quả phân tích |
 | Test | Jest | 30.x | Unit, arch, integration, e2e |
@@ -90,47 +101,31 @@ Hệ thống được thiết kế theo mô hình **Modular Monolith** phân t�
 | Docs | Swagger (@nestjs/swagger) | 11.x | OpenAPI tại `/api/v1/docs` |
 ## 5. Ràng buộc Chất lượng & Tiêu chuẩn Bất biến
 
-### 5.1 Clean Architecture 4 tầng
+### 5.1 Cấu trúc Module phẳng (ADR-0003)
 
-Mỗi module nghiệp vụ tuân thủ cùng một bố cục:
+Theo `docs/adr/0003-all-simple-modular-monolith.md` và `src/backend/src/modules/README.md`, cả 13 module nghiệp vụ đều tổ chức **phẳng ở gốc module** (không chia thư mục tầng, ngoại lệ duy nhất là `analysis/assets/` chứa font; không còn `commands/`, `queries/` hay `handler`, mọi use case nằm trong method của `service`):
 
 ```text
 modules/<ten>/
-├── domain/           # Lõi nghiệp vụ thuần: entity, value-object, port, event
-│   ├── entities/     # Rich domain model - chứa luôn luật (invariant)
-│   ├── value-objects/# VO bất biến: validate + chuẩn hoá
-│   ├── ports/        # Interface (hexagonal port) - hợp đồng ra ngoài
-│   ├── events/       # Domain event định nghĩa sự kiện nghiệp vụ
-│   └── services/     # Hàm thuần dùng chung trong domain
-├── application/      # Use case: command/query handler (CQRS), policy loader
-│   ├── commands/     # Handler ghi (Create, Update, Delete...)
-│   ├── queries/      # Handler đọc (Get, List...)
-│   ├── services/     # Dịch vụ ứng dụng (cross-use-case)
-│   └── policy-loaders/# Nạp resource cho @PolicyResource (chống IDOR)
-├── infrastructure/   # Adapter kỹ thuật: MongoDB schema, repository, storage
-└── presentation/     # Controller REST, DTO, response mapper
+├── *.controller.ts            # HTTP + DTO (Zod); realtime dùng *.gateway.ts
+├── *.service.ts               # Xử lý nghiệp vụ (use case)
+├── *.repository.ts            # Truy vấn MongoDB (qua Symbol port)
+├── *.schema.ts, *.mapper.ts   # Mongoose schema, ánh xạ document <-> entity
+├── *.types.ts                 # Entity, port, event, kiểu nghiệp vụ
+├── *.util.ts / *.utils.ts     # Hàm thuần / hàm dùng chung cho service
+├── *.loader.ts, *.adapter.ts, *.subscriber.ts, *.strategy.ts  # Thành phần phụ trợ (nếu cần)
+├── <ten>.module.ts            # Khai báo và nối DI
+└── index.ts                   # Hợp đồng công khai duy nhất ra ngoài module
 ```
 
-**Quy tắc phụ thuộc (bắt buộc nghiêm):**
+**Luật phụ thuộc (suy tầng từ hậu tố tệp qua `src/backend/test/helpers/resolve-import.ts`):**
 
-| Mã | Quy tắc |
-|---|---|
-| CA1 | `domain` không import từ `application`, `infrastructure`, `presentation` |
-| CA2 | `domain` không import framework (Mongoose, NestJS) |
-| CA3 | `domain` không import module khác |
-| CA4 | `application` chỉ import `domain` |
-| CA5 | `shared` không import từ `modules` |
-| CA6 | `infrastructure` được phép import `domain` |
-| CA7 | `presentation` được phép import `application` |
-| CA8 | Import chéo module phải qua file `index.ts` (public contract) |
-| CA9 | `presentation` không chứa logic nghiệp vụ |
-| CA10 | Repository chỉ được gọi từ `application`/`infrastructure` |
-| CA11 | Không dùng `any` trong `domain` |
-| CA12 | Không logic nghiệp vụ trong controller |
-| CA13 | `shared/domain` không import framework |
-| CA14 | `shared/domain` không import `shared/interfaces` |
+- Phân tầng theo hậu tố: `*.types.ts`, `*.util.ts` = `domain`; `*.service.ts`, `*.loader.ts`, `*.subscriber.ts`, `*.utils.ts` = `application`; `*.repository.ts`, `*.schema.ts`, `*.mapper.ts` (trừ `*-email.mapper.ts`), `*.adapter.ts`, `*.strategy.ts` = `infrastructure`; `*.controller.ts`, `*.module.ts`, `index.ts` = gốc module.
+- Nội bộ module: `controller` → `service` → `repository` (gọi qua port). `domain` không import `application`, `infrastructure`, framework hay module khác (CA1, CA4, CA11); `application` không import `infrastructure`, thư viện hạ tầng hay `HttpException`/`HttpStatus` (CA2, CA20/MM6).
+- Liên module & `shared`: `shared/` không import từ `modules/` (CA5); import chéo module chỉ đi qua `index.ts` hoặc `*.module.ts`, cấm chạm thẳng schema/service của module khác và cấm chu trình phụ thuộc (CA3, CA6, CA7, CA8/MM2, CA9).
+- Ràng buộc khác: không dùng SDK AI bên ngoài (CA10); mỗi module là một khối phẳng có đúng một `*.module.ts` ở gốc (MM5); mọi thao tác ghi MongoDB phải mang session giao dịch (OPEN-09).
 
-Các quy tắc này được **kiểm chứng tự động** bằng `test/clean-architecture.spec.ts` và `scripts/check-cross-imports.cjs`.
+Các quy tắc này được kiểm chứng tự động bởi ESLint và các tệp spec trong `src/backend/test/unit/arch/` (`clean-architecture.spec.ts`, `modular-monolith.spec.ts`, `mongo-session-arch.spec.ts`).
 
 ### 5.2 Zero-Any Policy
 
@@ -209,14 +204,14 @@ Biến `WORKER_MODE` điều khiển: `api` (chỉ HTTP) hoặc `all` (mặc đ�
 
 `SystemResourceGuardAdapter` đọc `/proc/meminfo` và RSS của tiến trình. Khi RAM hệ thống thấp hơn `AI_MIN_RAM_GB` (mặc định 4 GB) hoặc vượt quá `AI_RAM_GUARD_PERCENT` (mặc định 90%), worker **từ chối nhận** job AI mới cho tới khi tài nguyên ổn định.
 
-Song song, `ANALYSIS_MAX_ROWS` (mặc định 100 000) giới hạn số dòng đưa vào prompt, và `run-analysis.handler.ts` **đơn giản hoá bản sao trung gian** để giảm đỉnh RAM.
+Song song, `ANALYSIS_MAX_ROWS` (mặc định 50 000) giới hạn số dòng tối đa cho phép phân tích đồng bộ, và `src/backend/src/modules/analysis/analysis.service.ts` **đơn giản hoá bản sao trung gian** (dùng chung tham chiếu `values` giữa `rows` và `rowWrappers`) để giảm đỉnh RAM.
 
 ### 6.5 RAG few-shot động
 
 Mỗi phản hồi người dùng về một finding được lưu bất biến. `rag-few-shot.util.ts` lọc theo `trust_score` và `max_age_days`, chuẩn hoá, loại bỏ định danh (`stripIdentifiers`), rồi chọn `top_k` ví dụ để chèn vào prompt của lần chạy sau. Đây là cơ chế **AI học lại từ người dùng** mà không cần huấn luyện lại mô hình.
 ## 7. Bảng API Tổng quan
 
-Base URL: `/api/v1`. Toàn bộ **84 route** khớp 1-1 với hợp đồng `docs/restructures/7_api_contracts_v8.md` (kiểm chứng bằng `pnpm arch:api-coverage`).
+Base URL: `/api/v1` (riêng `/health` và `/health/ready` nằm ở gốc). Toàn bộ **85 route** khớp 1-1 với hợp đồng `docs/restructures/7_api_contracts_v8.md` (kiểm chứng bằng `pnpm arch:api-coverage`).
 
 | Nhóm | Route | Mô tả |
 |---|---|---|
@@ -244,6 +239,7 @@ Base URL: `/api/v1`. Toàn bộ **84 route** khớp 1-1 với hợp đồng `doc
 | Data View | `GET /datasets/:datasetId/charts` | Dữ liệu biểu đồ (histogram/boxPlot/categoryTopN) |
 | Analysis | `POST /projects/:projectId/analysis` | Chạy phân tích chất lượng dữ liệu |
 | Analysis | `GET /projects/:projectId/analysis/result`, `GET /analysis/jobs/:jobId` | Đọc kết quả / trạng thái job |
+| Analysis | `GET /analyses/:analysisRunId/evidence-samples` | Xem chi tiết lỗi từng ô (giá trị đã che) |
 | Analysis | `POST /analysis/jobs/:jobId/retry`, `POST /analysis/jobs/:jobId/result` | Thử lại & nạp kết quả AI |
 | Report | `POST /projects/:projectId/report`, `GET /projects/:projectId/report/:reportId/file` | Yêu cầu & tải báo cáo PDF |
 | Summary | `POST /projects/:projectId/summary`, `GET /projects/:projectId/summary` | Tổng kết kết quả |
@@ -266,28 +262,44 @@ Chi tiết request/response: `docs/frontend-handover/01-api-contract.md` và `do
 
 | Thành phần | Phiên bản | Bắt buộc |
 |---|---|---|
-| Node.js | 22.x LTS | Co |
-| pnpm | 11.x | Co |
-| MongoDB | 7.x / Atlas | Co |
-| Redis | 7.x | Khuyến nghị (lease AI job) |
+| Node.js | 22.22.2 trở lên (frontend yêu cầu `^22.22.2 \|\| ^24.15.0 \|\| >=26.0.0`) | Có |
+| pnpm | 11.x (`pnpm@11.3.0`) | Có (backend) |
+| Yarn | 1.22.22 | Có (frontend) |
+| MongoDB | 7.x / Atlas | Có |
+| Redis | 7.x | Tuỳ chọn (chỉ dùng cho Socket.IO adapter tại `src/backend/src/shared/infrastructure/adapters/redis-io.adapter.ts`, không có Redis thì fallback về memory một instance) |
 | Kafka | 3.x | Tuỳ chọn (mặc định dùng in-process) |
 | Cloudflare R2 | - | Tuỳ chọn (mặc định lưu local `storage/`) |
 
 ### 8.2 Cài đặt
 
+**Backend:**
+
 ```bash
 cd src/backend
 pnpm install
 cp .env.example .env
-# Chỉnh .env: MONGODB_URI, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET, DATA_ENCRYPTION_KEY
+# Chỉnh .env: MONGODB_URI, JWT_ACCESS_SECRET, JWT_REFRESH_SECRET
 ```
 
-`DATA_ENCRYPTION_KEY` phải là chuỗi hex 64 ký tự (32 byte cho AES-256-GCM). Hai secret JWT phải dài ≥ 32 ký tự.
+Theo `src/backend/src/shared/infrastructure/config/env.validation.ts`, `MONGODB_URI` bắt buộc khác rỗng; `JWT_ACCESS_SECRET` và `JWT_REFRESH_SECRET` phải có độ dài **tối thiểu 16 ký tự**. `DATA_ENCRYPTION_KEY` hiện không được code sử dụng (tuỳ chọn).
+
+**Frontend:**
+
+```bash
+cd src/frontend
+yarn install --frozen-lockfile
+```
+
+Tạo tệp `.env` (hoặc `.env.local`) trong `src/frontend` theo quy tắc kiểm tra của `src/frontend/src/configs/api.config.ts`:
+
+- `VITE_API_BASE_URL` *(bắt buộc)*: chỉ chứa địa chỉ server HTTP/HTTPS (origin, không chứa đường dẫn con, thông tin đăng nhập, query, hash hay `docs`/`docs-json`), ví dụ `http://localhost:3000`. Nếu frontend chạy qua HTTPS thì `VITE_API_BASE_URL` cũng phải dùng HTTPS để tránh bị trình duyệt chặn mixed content.
+- `VITE_API_PREFIX` *(bắt buộc)*: tiền tố đường dẫn API (chỉ gồm chữ, số, `_`, `-` phân tách bởi `/`), ví dụ `api/v1`.
+- `VITE_API_ENVIRONMENT_ID` *(tuỳ chọn)*: định danh môi trường dữ liệu cục bộ (`environment:<id>`), chỉ gồm chữ, số, `.`, `_`, `-` (tối đa 64 ký tự); mặc định là `qa-main` ở dev và `production` khi build.
 
 ### 8.3 Chạy hạ tầng phụ trợ
 
 ```bash
-# Docker Compose cho dev
+# Từ src/backend — Docker Compose cho dev
 docker compose -f deploy/docker-compose.dev.yml up -d
 
 # MongoDB + Redis cho test
@@ -296,41 +308,60 @@ pnpm test:infra:up
 
 ### 8.4 Chạy ứng dụng
 
+**Backend (`src/backend`):**
+
 ```bash
-pnpm start:dev      # API ở chế độ watch, port 3000
+pnpm start:dev      # API ở chế độ watch, cổng 3000
 pnpm start:worker   # Tiến trình worker (outbox + AI + report)
-pnpm start:prod     # API production
+pnpm start:prod     # API production (cần chạy pnpm build trước)
 ```
 
-Swagger: `http://localhost:3000/api/v1/docs`
-Health: `http://localhost:3000/api/v1/health`
+**Frontend (`src/frontend`):**
+
+```bash
+yarn dev            # Vite dev server ở cổng 5173
+```
+
+Theo `src/frontend/vite.config.ts`, khi chạy `yarn dev`:
+- Nếu có chứng chỉ tại `certs/localhost-key.pem` và `certs/localhost.pem` (tạo bằng `yarn dev:cert` hoặc cấu hình qua `DEV_HTTPS_KEY` / `DEV_HTTPS_CERT`), Vite bật **HTTPS** tại `https://localhost:5173` (`strictPort: true`).
+- Nếu chưa có chứng chỉ hoặc đặt `DEV_HTTPS=false` (`DEV_HTTPS=false yarn dev`), Vite chạy **HTTP** tại `http://localhost:5173`.
+- `CORS_ORIGIN` ở backend phải trùng với origin của frontend (ví dụ `http://localhost:5173` hoặc `https://localhost:5173`).
+
+Điểm truy cập mặc định:
+- Swagger: `http://localhost:3000/api/v1/docs`
+- Health: `http://localhost:3000/health` (không có tiền tố `/api/v1`; kèm `http://localhost:3000/health/ready`)
 
 ### 8.5 Biến môi trường quan trọng
+
+Kiểm tra lúc khởi động tại `src/backend/src/shared/infrastructure/config/env.validation.ts`:
 
 | Biến | Mặc định | Ý nghĩa |
 |---|---|---|
 | `PORT` | `3000` | Cổng HTTP |
 | `API_PREFIX` | `api/v1` | Tiền tố route |
-| `MONGODB_URI` | - | Chuỗi kết nối MongoDB |
-| `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | - | Khóa ký token |
+| `CORS_ORIGIN` | `http://localhost:5173` | Origin cho phép qua CORS (phải trùng origin của frontend) |
+| `MONGODB_URI` | *(bắt buộc)* | Chuỗi kết nối MongoDB |
+| `JWT_ACCESS_SECRET` / `JWT_REFRESH_SECRET` | *(bắt buộc, ≥ 16 ký tự)* | Khoá ký token |
 | `JWT_ACCESS_EXPIRATION` | `15m` | Hạn access token |
 | `JWT_REFRESH_EXPIRATION` | `7d` | Hạn refresh token |
 | `JWT_REFRESH_REMEMBER_EXPIRATION` | `30d` | Hạn khi chọn ghi nhớ đăng nhập |
-| `DATA_ENCRYPTION_KEY` | - | Khoá AES-256-GCM |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | rỗng | Tạo admin 1 lần lúc khởi động (OPEN-01) |
-| `WORKER_MODE` | `all` | `api` hoặc `all` |
+| `DATA_ENCRYPTION_KEY` | *(tuỳ chọn)* | Hiện không được code sử dụng |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | *(tuỳ chọn)* | Tạo admin 1 lần lúc khởi động (`ADMIN_PASSWORD` ≥ 8 ký tự, OPEN-01) |
+| `REDIS_URL` | `redis://localhost:6379` | Kết nối Redis (chỉ dùng cho Socket.IO adapter tại `src/backend/src/shared/infrastructure/adapters/redis-io.adapter.ts`, không có Redis thì fallback về memory một instance) |
+| `WORKER_MODE` | `all` | `api`, `worker` hoặc `all` |
 | `OUTBOX_RELAY_ENABLED` | `true` | Bật/tắt outbox relay |
 | `KAFKA_BROKERS` | rỗng | Rỗng → in-process; có giá trị → Kafka |
 | `AI_MIN_RAM_GB` | `4` | Ngưỡng RAM tối thiểu để nhận job AI |
 | `AI_RAM_GUARD_PERCENT` | `90` | Ngưỡng % RAM để dừng nhận job AI |
-| `ANALYSIS_MAX_ROWS` | `100000` | Số dòng tối đa đưa vào prompt |
-| `S3_ENDPOINT` / `S3_BUCKET_NAME` | - | R2; để trống → lưu local |
-| `CORS_ORIGIN` | `http://localhost:5173` | Danh sách origin cho phép |
+| `ANALYSIS_MAX_ROWS` | `50000` | Số dòng tối đa cho phép phân tích đồng bộ |
+| `S3_ENDPOINT` / `S3_BUCKET_NAME` | *(tuỳ chọn)* / `data-quality-storage` | Cloudflare R2 / S3; để trống `S3_ENDPOINT` → lưu local `storage/` |
 
-Chi tiết đầy đủ: `src/backend/.env.example`.
+Chi tiết mẫu biến môi trường backend: `src/backend/.env.example`.
 ## 9. Hướng dẫn Kiểm thử
 
 ### 9.1 Các lệnh
+
+**Backend (`src/backend`):**
 
 ```bash
 # Kiểm thử mặc định (unit + arch, bỏ qua integration)
@@ -339,7 +370,7 @@ pnpm test
 # Unit test thuần
 pnpm test:unit
 
-# Kiểm thử kiến trúc (Clean Architecture, cross-imports, API coverage)
+# Kiểm thử kiến trúc (Zero-Any, guard, Zod-OpenAPI, phụ thuộc CA, API coverage)
 pnpm test:arch
 
 # Tích hợp (cần MongoDB replica set + Redis + MinIO)
@@ -356,26 +387,21 @@ pnpm test:all
 pnpm test:cov
 ```
 
-### 9.2 Kết quả hiện tại
+**Frontend (`src/frontend`):**
 
-| Chỉ số | Giá trị |
-|---|---|
-| Tổng test | **1 277** (tất cả pass) |
-| Số suite | 79 (67 unit/arch + 7 integration + 5 e2e) |
-| File spec | 74 (72 trong `test/` + 1 trong `src/` + 1 trong `scripts/benchmark/`) |
-| Phủ câu lệnh | **71.03%** (8 796 / 12 383) |
-| Phủ dòng | **72.05%** (7 708 / 10 697) |
-| Phủ nhánh | **58.33%** (4 091 / 7 013) |
-| Phủ hàm | **62.06%** (1 361 / 2 193) |
+```bash
+# Kiểm thử đơn vị & component bằng Vitest
+yarn test
+```
 
-Phân bố theo tầng (mỗi tầng chạy bằng một lệnh riêng):
+### 9.2 Kết quả hiện tại (đo 30/11/2026)
 
-| Lệnh | Tầng | Suite | Test |
+| Hạng mục | Lệnh | Kết quả | Ghi chú |
 |---|---|---|---|
-| `pnpm test` | unit + arch | 67 | 1 069 |
-| `pnpm test:integration` | integration (cần hạ tầng) | 7 | 138 |
-| `pnpm test:e2e` | e2e (cần hạ tầng) | 5 | 70 |
-| **Tổng** | | **79** | **1 277** |
+| Backend unit + arch | `pnpm test` | **1 304 / 1 304** | 86 suite |
+| Backend E2E | `pnpm test:e2e` | **120 / 120** | 14 suite |
+| Backend integration | `pnpm test:integration` | **198 / 198** | Lần đo trước ngày 30/11, cần hạ tầng |
+| Frontend | `yarn test` | **956 / 960** | 86 tệp; 4 ca `model-fingerprint.test.ts` so hình 3D với mẫu cũ chưa đạt |
 
 ### 9.3 Vì sao tách integration riêng?
 
@@ -385,27 +411,28 @@ Phân bố theo tầng (mỗi tầng chạy bằng một lệnh riêng):
 
 | Lệnh | Kiểm tra |
 |---|---|
-| `pnpm test:arch` | 14 quy tắc CA1-CA14, session MongoDB, API coverage 1-1 |
-| `pnpm arch:cross-imports` | Không import chéo module ngoài public contract |
-| `pnpm arch:api-coverage` | Hợp đồng §3.13 khớp mã nguồn (84/84) |
-| `pnpm arch:baseline` | So sánh với baseline đã lưu |
+| `pnpm test:arch` | Zero-Any, độ phủ guard, Zod-OpenAPI, quy tắc phụ thuộc CA, API coverage 1-1 |
+| `pnpm arch:cross-imports` | Liệt kê import chéo giữa các module |
+| `pnpm arch:api-coverage` | Hợp đồng §3.13 khớp mã nguồn (85/85) |
+| `pnpm arch:baseline` | Cập nhật baseline kiến trúc (`test/fixtures/arch-baseline.json`) |
 | `pnpm lint:ci` | ESLint `--max-warnings 0` |
 | `pnpm type-check` | TypeScript không lỗi |
+
 ## 10. Benchmark & Hiệu năng
 
 Kết quả đầy đủ nằm ở `docs/test-reports/`.
 
 ### 10.1 Benchmark mô hình AI
 
-5 mô hình được đánh giá trên 9 chỉ số chất lượng:
+5 mô hình ứng viên (lượng tử `Q4_K_M`, khai báo tại `src/backend/scripts/benchmark/models.ts`) được đánh giá trên 9 chỉ số chất lượng, trong đó 4 mô hình chạy đủ 20 mẫu; `gemma3:12b` (`M2`) bị loại vì 0/20 lượt thành công (nguồn `docs/test-reports`):
 
-| Mô hình | Ghi chú |
-|---|---|
-| `Qwen3-14B` | Ứng viên chính |
-| `Gemma-3-12B` | Ứng viên chính |
-| `Qwen3-8B` | Nhẹ hơn, chạy khi tài nguyên hạn chế |
-| `Llama-3.1-8B` | Baseline phổ biến |
-| `Vistral-7B` | Nhẹ nhất |
+| Mã | Mô hình | Quy mô | Ghi chú |
+|---|---|---|---|
+| `M1` | `qwen3:14b` | 14B | Ứng viên chính của hướng A (bật/tắt thinking mode) |
+| `M2` | `gemma3:12b` | 12B | Gemma-3-12B-IT, import từ GGUF HuggingFace; bị loại vì 0/20 lượt thành công |
+| `M3` | `qwen3:8b` | 8B | Nhẹ nhất trong họ Qwen3 |
+| `M4` | `llama3.1:8b` | 8B | Họ khác tokenizer — kiểm tra chi phí chuyển đổi token |
+| `M5` | `mistral:7b` | 7B | Nhẹ nhất, làm mốc sàn về chi phí tài nguyên |
 
 ### 10.2 Lệnh benchmark
 
@@ -433,14 +460,19 @@ pnpm test:benchmark   # Benchmark tổng
 | Tài liệu | Nội dung |
 |---|---|
 | `src/backend/README.md` | Hướng dẫn vận hành backend chi tiết |
+| `src/frontend/README.md` | Kiến trúc, cài đặt, chạy và kiểm thử frontend |
 | `src/backend/src/shared/README.md` | Kiến trúc tầng shared, event bus, outbox/inbox |
+| `src/backend/src/modules/README.md` | Tổng quan 13 module nghiệp vụ phẳng và luật phụ thuộc |
 | `src/backend/src/modules/*/README.md` | Đặc tả từng module nghiệp vụ |
-| `docs/restructures/7_api_contracts_v8.md` | Hợp đồng API đầy đủ (84 route) |
+| `docs/adr/0003-all-simple-modular-monolith.md` | ADR-0003: chuyển toàn bộ 13 module sang cấu trúc phẳng |
+| `docs/restructures/7_api_contracts_v8.md` | Hợp đồng API đầy đủ (85 route) |
 | `docs/restructures/24_open_decisions_resolved.md` | 24 quyết định thiết kế đã chốt |
-| `docs/frontend-handover/README.md` | Handoff API cho team frontend |
+| `docs/frontend-handover/README.md` | Bàn giao API cho nhóm frontend |
 | `docs/frontend-handover/02-realtime-and-env.md` | Giao thức realtime & biến môi trường |
-| `docs/test-reports/index.md` | Tổng hợp kết quả kiểm thử |
-| `docs/report/` | Báo cáo công nghệ kỹ thuật (8 chương) |
+| `docs/test-reports/test-pyramid-report-2026-11-26.md` | Báo cáo kiểm thử 9 tầng & đo tải k6 |
+| `docs/test-reports/benchmark-summary-2026-11-25.md` | Tổng hợp kết quả benchmark 5 mô hình AI |
+| `docs/report/` | 4 tài liệu: kiến trúc module & API, schema MongoDB, công nghệ kỹ thuật, nghiệm thu UI-UX 2D |
+| `docs/prompting/log/README.md` | Nhật ký sử dụng AI theo quy trình phát triển, sửa lỗi và tối ưu |
 
 ---
 
