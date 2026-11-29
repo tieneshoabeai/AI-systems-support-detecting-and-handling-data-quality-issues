@@ -27,9 +27,10 @@ const routingSession: AuthContextValue = {
   confirmRenewal: () => Promise.resolve(),
 }
 
-export function AuthenticatedWorkbenchEntry() {
+export function AuthenticatedWorkbenchEntry({ uploadDrafts }: Pick<AuthContextValue, 'uploadDrafts'> = {}) {
   const store = useContext(ManagementStoreContext) ?? previewMockStore
+  const auth = uploadDrafts === undefined ? routingSession : { ...routingSession, uploadDrafts }
   return <ManagementStoreContext.Provider value={store}>
-    <AuthContext.Provider value={routingSession}><WorkbenchEntry /></AuthContext.Provider>
+    <AuthContext.Provider value={auth}><WorkbenchEntry /></AuthContext.Provider>
   </ManagementStoreContext.Provider>
 }

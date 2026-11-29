@@ -39,7 +39,15 @@ export type SessionDetail = {
   rememberMe: boolean
 }
 
-export type SavedAnalysisResult = { dq05?: { status?: string; violations?: unknown[] } }
+export type SavedAnalysisResult = {
+  analysisId?: string
+  analysisRunId?: string
+  inputFingerprint?: string
+  jobId?: string
+  pollUrl?: string
+  aiCorrelationAssessment?: unknown
+  dq05?: { status?: string; violations?: unknown[] }
+}
 
 export type ManagementStore = {
   subscribe: (listener: () => void) => () => void
@@ -91,7 +99,7 @@ export type ManagementStore = {
   loadSessions?: () => Promise<void>
   downloadAttachment?: (reportId: string, attachmentId: string) => Promise<Blob>
 
-  uploadDataset?: (projectId: string, file: File) => Promise<import('../../types/management/management.types').PreviewMutationResult>
+  uploadDataset?: (projectId: string, file: File, draftId?: string) => Promise<import('../../types/management/management.types').PreviewMutationResult>
   transferOwner?: (kind: 'workspace' | 'project', id: string, email: string) => Promise<import('../../types/management/management.types').PreviewMutationResult>
   leaveWorkspace?: (id: string) => Promise<import('../../types/management/management.types').PreviewMutationResult>
 }

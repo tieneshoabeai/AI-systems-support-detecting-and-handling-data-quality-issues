@@ -15,6 +15,8 @@ import {
   type AnalysisResultRecord,
   type AnalysisRunRecord,
   type CellEvidenceRecord,
+  type CellEvidenceSampleRecord,
+  type FindEvidenceSamplesParams,
   type FewShotExampleRecord,
   type ProjectSaveRecord,
   type ReportJobRecord,
@@ -25,6 +27,7 @@ import {
   toAnalysisRunRecord,
   toAnalysisRunPersistence,
   toCellEvidenceRecord,
+  toCellEvidenceSampleRecord,
   toFewShotRecord,
   toProjectSaveRecord,
   toReportJobRecord,
@@ -207,6 +210,15 @@ export class AnalysisRepository implements AnalysisRepositoryPort {
     return doc ? toAiJobRecord(doc) : null;
   }
 
+  async findLatestJobByRun(runId: string): Promise<AiJobRecord | null> {
+    if (!isObjectIdHex(runId)) return null;
+    const doc = await this.jobModel
+      .findOne({ analysis_run_id: oid(runId), deleted_at: null })
+      .sort({ attempt: -1, created_at: -1 })
+      .exec();
+    return doc ? toAiJobRecord(doc) : null;
+  }
+
   async updateJobById(id: string, update: Record<string, unknown>): Promise<AiJobRecord | null> {
     if (!isObjectIdHex(id)) return null;
     const set = (update as Record<string, unknown>).$set && typeof (update as Record<string, unknown>).$set === 'object'
@@ -289,6 +301,25 @@ export class AnalysisRepository implements AnalysisRepositoryPort {
     if (!isObjectIdHex(runId)) return [];
     const docs = await this.evidenceModel.find({ analysis_run_id: oid(runId), deleted_at: null }).sort({ column: 1, row_index: 1 }).limit(limit).exec();
     return docs.map(toCellEvidenceRecord);
+  }
+
+  async findEvidenceSamples(params: FindEvidenceSamplesParams): Promise<CellEvidenceSampleRecord[]> {
+    if (!isObjectIdHex(params.runId) || (params.afterId && !isObjectIdHex(params.afterId))) return [];
+    const filter = {
+      analysis_run_id: oid(params.runId),
+      deleted_at: null,
+      ...(params.kind ? { kind: params.kind } : {}),
+      ...(params.column ? { column: params.column } : {}),
+      ...(params.afterId ? { _id: { $gt: oid(params.afterId) } } : {}),
+    };
+    const limit = Number.isInteger(params.limit) ? Math.max(1, Math.min(params.limit, 101)) : 1;
+    const docs = await this.evidenceModel
+      .find(filter)
+      .select({ analysis_run_id: 1, column: 1, row_index: 1, kind: 1, reason: 1, value_masked: 1 })
+      .sort({ _id: 1 })
+      .limit(limit)
+      .exec();
+    return docs.map(toCellEvidenceSampleRecord);
   }
 
   // ---- Project save ----

@@ -2,6 +2,8 @@ import type { ApiClient, ApiResponseWithStatus } from '../../types/api/api.types
 import { ApiError } from '../../lib/api-error'
 import type { SavedAnalysisResult } from '../management/management.types'
 import type {
+  getAnalysesByAnalysisRunIdEvidenceSamplesParamsQuery,
+  getAnalysesByAnalysisRunIdEvidenceSamplesResponse200Content,
   postProjectsByProjectIdRunAnalysisRequestBody,
 } from '../../types/services-type/analysis'
 import type {
@@ -16,6 +18,10 @@ export type RunAnalysisInput = postProjectsByProjectIdRunAnalysisRequestBody
 export type CreateFeedbackInput = postAnalysesByAnalysisIdRunFeedbackRequestBody
 export type UpdateFeedbackInput = patchFeedbackByIdMineRequestBody
 export type FeedbackQuery = getAnalysesByAnalysisIdRunFeedbackParamsQuery
+export type EvidenceSamplesQuery = getAnalysesByAnalysisRunIdEvidenceSamplesParamsQuery
+export type EvidenceSamplesPage = getAnalysesByAnalysisRunIdEvidenceSamplesResponse200Content
+export type EvidenceSample = EvidenceSamplesPage['items'][number]
+export type EvidenceSampleKind = EvidenceSample['kind']
 
 export type ReportDownload =
   | { status: 'ready'; file: Blob }
@@ -32,6 +38,10 @@ export function createAnalysisService(api: ApiClient) {
       request<SavedAnalysisResult>(projectPath(projectId, 'analysis'), { method: 'POST', data, ...(signal ? { signal } : {}) }),
     getResult: (projectId: string, signal?: AbortSignal) =>
       request<SavedAnalysisResult>(projectPath(projectId, 'analysis/result'), signal ? { signal } : {}),
+    listEvidenceSamples: (analysisRunId: string, query: EvidenceSamplesQuery = {}, signal?: AbortSignal) =>
+      request<EvidenceSamplesPage>(`/analyses/${encodeURIComponent(analysisRunId)}/evidence-samples`, {
+        params: { ...query }, ...(signal ? { signal } : {}),
+      }),
     getJob: (jobId: string, signal?: AbortSignal) =>
       request<unknown>(`/analysis/jobs/${encodeURIComponent(jobId)}`, signal ? { signal } : {}),
     retryJob: (jobId: string, signal?: AbortSignal) =>

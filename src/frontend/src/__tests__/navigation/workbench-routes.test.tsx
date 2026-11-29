@@ -5,6 +5,10 @@ import { AuthenticatedWorkbenchEntry as WorkbenchEntry } from '../support/authen
 import { legacyManagementRedirect, universePath } from '../../services/navigation/legacy-workbench-route'
 import { previewMockStore } from '../support/management-mock-store'
 import { ManagementLoadingContext } from '../../hooks/management/management-loading-context'
+import 'fake-indexeddb/auto'
+import { File as NodeFile } from 'node:buffer'
+import { UploadDraftDatabase } from '../../repositories/datasets/upload-draft.database'
+import { createUploadDraftRepository } from '../../repositories/datasets/upload-draft.repository'
 
 vi.mock('../../views/management/home/home.view', () => ({ HomePreviewView: () => <><p>frame home</p><Link to="/management/projects">Projects</Link><Link to="/processing/projects/prj-sales/upload">Processing</Link></> }))
 vi.mock('../../views/management/workspaces/workspaces.view', () => ({ WorkspacesPreviewView: ({ workspaceId }: { workspaceId?: string }) => <p>{workspaceId ? `frame workspace ${workspaceId}` : 'frame workspaces'}</p> }))
@@ -103,6 +107,52 @@ it('shows the workspace loading state inside the dialog before showing the selec
   rerender(<ManagementLoadingContext.Provider value={null}><WorkbenchEntry /></ManagementLoadingContext.Provider>)
   expect(await screen.findByRole('button', { name: 'Workspace' })).toBeDefined()
   expect(window.location.pathname).toBe('/processing')
+})
+
+it('restores the CSV from IndexedDB after reopening Processing', async () => {
+  const database = new UploadDraftDatabase(`processing-wizard-${crypto.randomUUID()}`)
+  const uploadDrafts = createUploadDraftRepository({
+    db: database,
+    access: {
+      read: () => ({ accountId: 'routing-test', generation: 1, expiresAtMs: 4_000_000_000_000 }),
+      subscribe: () => () => {},
+    },
+  })
+  vi.stubGlobal('File', NodeFile)
+  try {
+    openUrl('/processing')
+    const mounted = render(<WorkbenchEntry uploadDrafts={uploadDrafts} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Tạo Project' }))
+    const wizard = within(await screen.findByRole('dialog', { name: 'Tạo Project' }))
+    fireEvent.click(wizard.getByRole('button', { name: 'Workspace' }))
+    const workspace = previewMockStore.getState().workspaces.find(item => item.canManage !== false)
+    if (!workspace) throw new Error('Expected a manageable workspace in the routing fixture.')
+    fireEvent.click(wizard.getByRole('menuitemradio', { name: workspace.name }))
+    fireEvent.change(wizard.getByRole('textbox', { name: 'Tên Project' }), { target: { value: 'Revenue review' } })
+    fireEvent.click(wizard.getByRole('button', { name: 'Tiếp theo' }))
+
+    const file = new File(['id,amount\n1,25\n2,40'], 'revenue.csv', { type: 'text/csv' })
+    fireEvent.change(wizard.getByLabelText('Chọn tập dữ liệu CSV'), { target: { files: [file] } })
+    expect(await wizard.findByText(/File đã lưu bản nháp/)).toBeDefined()
+    expect(window.location.pathname).toBe('/processing')
+
+    mounted.unmount()
+    database.close()
+    await database.open()
+    render(<WorkbenchEntry uploadDrafts={uploadDrafts} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Tạo Project' }))
+    const resumed = within(await screen.findByRole('dialog', { name: 'Tạo Project' }))
+    expect(await resumed.findByText(/Revenue review · revenue\.csv/)).toBeDefined()
+    fireEvent.click(resumed.getByRole('button', { name: 'Khôi phục' }))
+
+    expect(await resumed.findByText(/revenue\.csv \(/)).toBeDefined()
+    expect(resumed.getByText('CSV · phân tách bằng Dấu phẩy')).toBeDefined()
+    expect(window.location.pathname).toBe('/processing')
+  } finally {
+    cleanup()
+    vi.unstubAllGlobals()
+    await database.delete()
+  }
 })
 
 it.each(['upload', 'analysis', 'review', 'results'])('redirects old step %s to the existing project page', async step => {

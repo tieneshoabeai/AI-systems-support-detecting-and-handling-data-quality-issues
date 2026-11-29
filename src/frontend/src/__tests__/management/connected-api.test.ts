@@ -1,4 +1,5 @@
 import { Blob } from 'node:buffer'
+import 'fake-indexeddb/auto'
 import { AxiosError } from 'axios'
 import { describe, expect, it, vi } from 'vitest'
 import { createAdminService } from '../../services/management/admin.service'
@@ -6,6 +7,9 @@ import { createDatasetService } from '../../services/processing/dataset.service'
 import { createAnalysisService } from '../../services/processing/analysis.service'
 import { createManagementStore } from '../../services/management/management.store'
 import { createAxiosClient } from '../../lib/axios-client'
+import { ApiError } from '../../lib/api-error'
+import { UploadDraftDatabase } from '../../repositories/datasets/upload-draft.database'
+import { createUploadDraftRepository } from '../../repositories/datasets/upload-draft.repository'
 import type { ApiClient, ApiRequestOptions } from '../../types/api/api.types'
 
 const transport = (respond: (options: ApiRequestOptions) => unknown) => {
@@ -17,6 +21,60 @@ const issue = {
   status: 'new', version: 2, createdAt: '2026-11-18', updatedAt: '2026-11-18',
 }
 const account = { id: 'u1', name: 'Test User', email: 'user@example.test', role: 'analyst', initials: 'TU' }
+
+it('resumes a wizard after a lost upload response without sending another create or upload', async () => {
+  const database = new UploadDraftDatabase(`wizard-recovery-${crypto.randomUUID()}`)
+  const drafts = createUploadDraftRepository({
+    db: database,
+    access: {
+      read: () => ({ accountId: account.id, generation: 1, expiresAtMs: Date.now() + 60_000 }),
+      subscribe: () => () => {},
+    },
+  })
+  try {
+    const contents = 'id\n1'
+    const file = new File([contents], 'revenue.csv', { type: 'text/csv' })
+    Object.defineProperty(file, 'arrayBuffer', { value: () => new Blob([contents]).arrayBuffer() })
+    const draft = await drafts.save({ workspaceId: 'w1', projectName: 'Revenue', file })
+    const input = {
+      workspaceId: 'w1', name: 'Revenue', description: '', members: [], uploadDraftId: draft.id,
+      dataset: { file, fileName: file.name, format: 'CSV' as const, rows: 1, columns: 1, sizeMb: 0 },
+    }
+    const project = {
+      id: 'p1', workspaceId: 'w1', name: input.name, description: '', createdBy: account.id, members: [],
+      status: 'not_started', hasDataset: false, createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(), version: 1,
+    }
+    const dataset = {
+      id: 'd1', projectId: project.id, originalFileName: file.name, fileSizeBytes: file.size, status: 'READY',
+      rowCount: 1, columnCount: 1, createdAt: project.createdAt, fileChecksum: `sha256:${draft.fileHash ?? ''}`,
+    }
+    let uploaded = false
+    const { api, request } = transport(({ path, method }) => {
+      if (path === '/workspaces/w1/projects' && method === 'POST') return { project }
+      if (path === '/projects/p1') return { project }
+      if (path === '/projects/p1/datasets') return { dataset: uploaded ? dataset : null }
+      if (path === '/projects/p1/datasets/upload' && method === 'POST') {
+        uploaded = true
+        throw new ApiError({ kind: 'timeout', message: 'Upload response lost' })
+      }
+      return { items: [], meta: { hasMore: false, nextCursor: null } }
+    })
+
+    const initial = createManagementStore(api, account, { uploadDrafts: drafts })
+    await expect(initial.store.createProject(input)).rejects.toMatchObject({ kind: 'timeout' })
+    expect(await drafts.list()).toMatchObject([{ id: draft.id, projectId: 'p1', status: 'uploading' }])
+    database.close()
+    await database.open()
+
+    const resumed = createManagementStore(api, account, { uploadDrafts: drafts })
+    await expect(resumed.store.createProject(input)).resolves.toMatchObject({ projectId: 'p1' })
+    const posts = request.mock.calls.map(([request]) => request).filter(request => request.method === 'POST')
+    expect(posts.map(request => request.path)).toEqual(['/workspaces/w1/projects', '/projects/p1/datasets/upload'])
+    expect(await drafts.list()).toEqual([])
+  } finally {
+    await database.delete()
+  }
+})
 
 describe('connected dataset API', () => {
   it('uses GET for plain records and keeps the cursor', async () => {
@@ -46,7 +104,7 @@ describe('connected dataset API', () => {
     const { api, request } = transport(() => { throw new Error('Forbidden') })
     const service = createDatasetService(api)
     await expect(service.delete('data/1')).rejects.toThrow('Forbidden')
-    expect(request).toHaveBeenCalledExactlyOnceWith({ path: '/datasets/data%2F1', method: 'DELETE', auth: 'session' })
+    expect(request).toHaveBeenCalledExactlyOnceWith({ path: '/datasets/data%2F1', method: 'DELETE', auth: 'session', deferIfOffline: true })
   })
 
   it('keeps masked category values out of the chart output', async () => {

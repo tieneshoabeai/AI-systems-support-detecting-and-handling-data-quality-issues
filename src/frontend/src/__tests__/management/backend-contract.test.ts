@@ -44,6 +44,137 @@ it('loads all member cursors, including nullable profile fields', async () => {
   expect(request).toHaveBeenCalledWith(expect.objectContaining({ path: '/workspaces/w1/members', params: { limit: 100, cursor: 'next' } }))
 })
 
+describe('Workspace mutations', () => {
+  const input = { name: 'Data Team', description: 'Shared datasets', members: [] }
+  const an = { id: 'u2', name: 'An', email: 'an@example.test', role: 'Member', initials: 'A' }
+  const binh = { id: 'u3', name: 'Binh', email: 'binh@example.test', role: 'Member', initials: 'B' }
+  const members = [an, binh]
+  const workspace = { id: 'w1', name: input.name, description: input.description, ownerId: account.id, members: [],
+    version: 1, createdAt: '2026-11-18', updatedAt: '2026-11-18', lastAccessedAt: null, storageUsedBytes: 0 }
+  const membersPath = '/workspaces/w1/members'
+  const incompleteCreation = 'Workspace “Data Team” đã được tạo, nhưng chưa hoàn tất thêm thành viên hoặc tải lại.'
+
+  function workspaceApi(override?: (options: ApiRequestOptions) => Promise<unknown> | undefined) {
+    const request = vi.fn(async (options: ApiRequestOptions): Promise<unknown> => {
+      const response = override?.(options)
+      if (response !== undefined) return response
+      if (options.path === '/workspaces' && options.method === 'POST') return { workspace }
+      if (options.path === '/workspaces') return { items: [workspace], total: 1 }
+      if (options.path === '/projects') return { items: [], total: 0 }
+      if (options.path === membersPath && options.method === 'POST') return { invited: true }
+      if (options.path === membersPath) return { members: [{ userId: account.id, role: 'owner' }] }
+      throw new Error(`Unexpected request: ${options.path}`)
+    })
+    const { store, dispose } = createManagementStore({ request } as ApiClient, account)
+    return { store, request, dispose }
+  }
+
+  it('posts the create body with session auth and reloads the list without posting members when none were selected', async () => {
+    const { store, request } = workspaceApi()
+
+    await expect(store.createWorkspace(input)).resolves.toMatchObject({ persisted: true, workspaceId: 'w1' })
+
+    expect(request).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      path: '/workspaces', method: 'POST', auth: 'session', requireBody: true,
+      data: { name: input.name, description: input.description },
+    }))
+    expect(request.mock.calls.filter(([options]) => options.method === 'POST')).toHaveLength(1)
+    expect(store.getState().workspaces).toMatchObject([{ id: 'w1', name: input.name }])
+  })
+
+  it('waits for each member POST before sending the next and refreshing the list', async () => {
+    let finishFirst!: () => void
+    const firstMemberResponse = new Promise(resolve => {
+      finishFirst = () => resolve({ invited: true })
+    })
+    const { store, request } = workspaceApi(options => {
+      if (options.path === membersPath && options.method === 'POST' && options.data
+        && typeof options.data === 'object' && 'email' in options.data && options.data.email === an.email) return firstMemberResponse
+      return undefined
+    })
+
+    const creation = store.createWorkspace({ ...input, members })
+    try {
+      await vi.waitFor(() => expect(request).toHaveBeenCalledTimes(2))
+      expect(request).toHaveBeenNthCalledWith(2, expect.objectContaining({
+        path: membersPath, method: 'POST', auth: 'session', data: { email: 'an@example.test', role: 'member' },
+      }))
+    } finally {
+      finishFirst()
+    }
+    await expect(creation).resolves.toMatchObject({ workspaceId: 'w1' })
+    expect(request).toHaveBeenNthCalledWith(3, expect.objectContaining({
+      path: membersPath, method: 'POST', auth: 'session', data: { email: 'binh@example.test', role: 'member' },
+    }))
+    expect(request).toHaveBeenNthCalledWith(4, expect.objectContaining({ path: '/workspaces', params: { page: 1, limit: 100 } }))
+  })
+
+  it('checks emails before sending the create request', async () => {
+    const { store, request } = workspaceApi()
+    const member = { id: 'u2', name: 'An', role: 'Member', initials: 'A' }
+
+    await expect(store.createWorkspace({ ...input, members: [member] })).rejects.toThrow('chưa cung cấp email')
+    expect(request).not.toHaveBeenCalled()
+  })
+
+  it('propagates a rejected create request without posting members or reloading', async () => {
+    const failure = new Error('Create request rejected')
+    const { store, request } = workspaceApi(() => Promise.reject(failure))
+
+    await expect(store.createWorkspace({ ...input, members })).rejects.toBe(failure)
+    expect(request).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the create request tied to the store lifecycle', async () => {
+    let finishCreate!: (response: unknown) => void
+    const createResponse = new Promise(resolve => { finishCreate = resolve })
+    const { store, request, dispose } = workspaceApi(() => createResponse)
+
+    const result = expect(store.createWorkspace({ ...input, members })).rejects.toMatchObject({ kind: 'cancelled' })
+    dispose()
+    finishCreate({ workspace })
+
+    await result
+    expect(request).toHaveBeenCalledTimes(1)
+    expect(request.mock.calls[0]?.[0].signal?.aborted).toBe(true)
+  })
+
+  it('refreshes after a member failure and reports that the workspace already exists', async () => {
+    const { store, request } = workspaceApi(options => options.path === membersPath && options.method === 'POST'
+      ? Promise.reject(new Error('Member request rejected')) : undefined)
+
+    await expect(store.createWorkspace({ ...input, members })).rejects.toThrow(incompleteCreation)
+    expect(request.mock.calls.filter(([options]) => options.method === 'POST')).toHaveLength(2)
+    expect(store.getState().workspaces).toMatchObject([{ id: 'w1' }])
+  })
+
+  it('retries a failed list refresh without creating the workspace a second time', async () => {
+    let refreshAttempts = 0
+    const { store, request } = workspaceApi(options => {
+      if (options.path === '/workspaces' && options.method !== 'POST' && ++refreshAttempts === 1) {
+        return Promise.reject(new Error('List unavailable'))
+      }
+      return undefined
+    })
+
+    await expect(store.createWorkspace(input)).rejects.toThrow(incompleteCreation)
+    expect(refreshAttempts).toBe(2)
+    expect(request.mock.calls.filter(([options]) => options.method === 'POST')).toHaveLength(1)
+    expect(store.getState().workspaces).toMatchObject([{ id: 'w1' }])
+  })
+
+  it('posts a standalone member and refreshes the workspace state', async () => {
+    const { store, request } = workspaceApi()
+
+    await expect(store.addWorkspaceMember({ workspaceId: 'w1', person: an })).resolves.toMatchObject({ persisted: true })
+
+    expect(request).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      path: membersPath, method: 'POST', auth: 'session', data: { email: 'an@example.test', role: 'member' },
+    }))
+    expect(store.getState().workspaces).toMatchObject([{ id: 'w1' }])
+  })
+})
+
 it('does not upload or publish success when project creation completes after disposal', async () => {
   let finish!: (value: unknown) => void
   const request = vi.fn<(options: ApiRequestOptions) => Promise<unknown>>(() => new Promise(resolve => { finish = resolve }))
