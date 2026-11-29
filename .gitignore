@@ -84,3 +84,6 @@ remember/
 !/docs/test-reports/
 !/docs/prompt/
 !/docs/prompting/
+
+# Backend dùng pnpm
+src/backend/package-lock.json
