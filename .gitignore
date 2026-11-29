@@ -78,6 +78,14 @@ remember/
 .venv-doc/
 
 /docs/*
+!/docs/README.md
+!/docs/adr/
+!/docs/api/
+!/docs/archive/
+!/docs/frontend/
+!/docs/guides/
+!/docs/modules/
+!/docs/report/
 !/docs/restructures/
 !/docs/refactor/
 !/docs/frontend-handover/

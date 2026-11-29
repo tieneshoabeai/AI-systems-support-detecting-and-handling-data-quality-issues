@@ -226,7 +226,7 @@ export class AuthService {
   }
 
   /**
-   * Luồng nghiệp vụ (xem `docs/restructures/3_business_workflows_v5.md` UC-34):
+   * Luồng nghiệp vụ (xem `docs/restructures/3_business_workflows_v6.md` UC-34):
    *   1. Đổi `code` → hồ sơ Google (adapter lo phần HTTP + verify id_token).
    *   2. `email_verified` phải là `true` → nếu không: `VALIDATION_ERROR`.
    *   3. `google_id` đã gắn với tài khoản nào → đăng nhập tài khoản đó.

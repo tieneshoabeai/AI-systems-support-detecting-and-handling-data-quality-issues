@@ -1,7 +1,7 @@
 # Báo cáo rà soát API — 2026-11-18 (v1.2)
 
 **Phạm vi:** backend `src/backend` vs hợp đồng `docs/restructures/7_api_contracts_v8.md` (§3.13) và
-`docs/restructures/2_feature_catalog_v11.md`.
+`docs/archive/restructures/2_feature_catalog_v11.md`.
 
 **Công cụ:** `src/backend/scripts/check-api-coverage.cjs` — quét tự động decorator
 `@Get/@Post/@Put/@Patch/@Delete` trong toàn bộ `*.controller.ts` rồi đối chiếu bảng route

@@ -1,8 +1,11 @@
 # 7. Thiết kế hợp đồng API
 
-- **Version:** v12
+- **Version:** v15
 - **Ngày tạo:** 2026-11-02
-- **Cập nhật gần nhất:** 2026-11-24 (v12)
+- **Cập nhật gần nhất:** 2026-11-25 (v15)
+- **Thay đổi v15 (2026-11-24):** bổ sung mục 3.25 — Vá sau rà soát commit (VA-1…VA-4): `POST /analysis/jobs/{jobId}/result` chỉ SYS-ADMIN + tắt ở production (đúng Phần 6 v9 §3.22), audit `AI_RESULT_INGESTED`/`AI_JOB_RETRIED`, `in: []` qua port trả 0 dòng, đồng thuận RAG theo nhóm nhãn. §3.13 dòng 61 đổi cột quyền. Nguồn: rà soát bản audit các commit `Vqd_BE` 2026-11-24. Trạng thái: xem mục 3.25.
+- **Thay đổi v14 (2026-11-24):** bổ sung mục 3.24 — Hợp đồng đợt sửa module `feedback` (FB-R1…FB-R12: `meta.limit`, `summary` toàn phạm vi, chặn theo trạng thái lần phân tích, sửa/xoá cần còn quyền project, audit log, shape response thực tế). §3.17.1 thêm ghi chú trỏ sang 3.24. Nguồn: rà soát module `feedback` 2026-11-24 (`docs/modules/feedback_plan.md` v1.0). Trạng thái: xem mục 3.24.
+- **Thay đổi v13 (2026-11-24):** bổ sung mục 3.23 — Hợp đồng đợt sửa module `data-view` (cursor keyset gắn chữ ký sort, `limit` 1–500, null xếp cuối khi sort, định nghĩa trống thống nhất, chặn `value` dạng object). §3.7 thêm ghi chú trỏ sang 3.23. Nguồn: rà soát module `data-view` + `RecordQueryRepository` 2026-11-24 (`docs/modules/data_view_plan.md` v1.1). Trạng thái: xem mục 3.23.
 - **Thay đổi v12 (2026-11-24):** hợp nhất hai nhánh phiên bản sau khi merge `origin/backend` vào `Vqd_BE` (commit `131e14c`): nhánh `Vqd_BE` (tới v11 — module analysis đợt A–I) và nhánh `backend` (tới v8 — Bước 1–6, GĐ, OPEN-01..10, refactor P1–P6). Giữ đủ mục của cả hai nhánh, **không đổi nghiệp vụ**. Hai nhánh cùng dùng số v7–v8: file cùng tên trong thư mục này là bản của `backend`, bản cùng số của `Vqd_BE` lưu ở [`_nhanh_vqd_be/`](_nhanh_vqd_be/). Đường dẫn mã nguồn trong các mục đợt A–I là trước refactor (vd `analysis.service.ts`, `project-access.service.ts`) — bảng đối chiếu sang handler mới ở `docs/modules/analysis_plan.md` v1.9 mục 7g. Chỗ hai nhánh mô tả khác nhau thì **mã nguồn hiện hành và bảng route Phần 7 §3.13 là chuẩn** — vd route `GET/POST projects/{id}/analysis/config` nêu trong các mục đợt A–E đã bị gỡ ở nhánh `backend` (OPEN-06, Phần 7 v8.4: cấu hình phân tích bất biến, `POST projects/{id}/analysis` nhận body rỗng).
 - **Thay đổi v11 (2026-11-18):** bổ sung mục 3.22 — Hợp đồng đợt I: 4 loại Nghi vấn tự phát hiện. Nguồn: file `local_VQD/MISSED_ERRORS*.md` sau đợt H (16 lỗi còn lại đều thuộc DQ-05) + `docs/modules/analysis_plan.md` v1.7. Trạng thái: Đã thực hiện 2026-11-18 (đợt I).
 - **Thay đổi v10 (2026-11-18):** bổ sung mục 3.21 — Hợp đồng đợt H: nhãn theo vai trò, trường giải thích, Nghi vấn mới. Nguồn: bộ edge-cases `local_VQD/edge-cases` (11 file có bẫy dựng sẵn, file `MISSED_ERRORS_edge-cases.md`) + `docs/modules/analysis_plan.md` v1.6. Trạng thái: Đã thực hiện 2026-11-18 (đợt H).
@@ -503,6 +506,8 @@ POST /api/v1/datasets/{datasetId}/records/query
 3. Cursor hết hiệu lực (quá 24 giờ) → `VALIDATION_ERROR` với `details.reason = 'cursor_expired'`.
 4. Client **không được** parse cursor, không được tự chế, không được lưu lâu dài.
 
+> **v13 (2026-11-24):** hiện thực hoá thực tế của Data Views — quy tắc 1 **đã thực thi** (cursor gắn chữ ký sort); quy tắc 2 (gắn bộ lọc) và quy tắc 3 (hết hạn 24 giờ) **chưa thực thi, đánh dấu OPEN-DV-01** theo quyết định người dùng. Chi tiết + `limit` 1–500, thứ tự null, định nghĩa trống: mục 3.23.
+
 ### 3.8. Upload
 
 **Endpoint:**
@@ -661,7 +666,7 @@ Retry-After: 5
 | 3 | Giới hạn áp dụng **trên mỗi instance** — chạy N replica → tổng = N × `ANALYSIS_MAX_CONCURRENCY` |
 | 4 | Độ trễ của **một** phân tích đơn lẻ **không đổi** (đo được: p95 6,38 s) — guard chỉ chặn phần thừa, không chặn phần đầu |
 
-> Chi tiết đo lường và thiết kế: [`22_analysis_concurrency_guard.md`](./22_analysis_concurrency_guard.md).
+> Chi tiết đo lường và thiết kế: [`22_analysis_concurrency_guard.md`](../../restructures/22_analysis_concurrency_guard.md).
 
 ### 3.11. Optimistic locking — trường `expectedVersion`
 
@@ -856,7 +861,7 @@ Cột "Quyền" dùng ký hiệu từ ma trận Phần 6 v7 mục 3.5. `SELF` = 
 > - `PATCH /datasets/{datasetId}/columns/pii` (**GĐ4**) — cập nhật cờ `isPii` theo key cột ổn định (`c0`, `c1`, …). Đây là **metadata phân loại cột**, KHÔNG phải nội dung dữ liệu → **ngoại lệ** so với quy tắc "đổi tên cột khiến kết quả cũ stale". Cột được đánh dấu PII luôn được che trước khi đưa vào prompt AI. Body: `{ columns: [{ columnKey, isPii }] }`. Trả `200` với dataset đã cập nhật; `400` khi key cột không tồn tại hoặc không có cột nào thay đổi; `404` khi không tìm thấy dataset.
 > - `GET /datasets/{datasetId}/charts` (**GĐ6/E1**) — số liệu biểu đồ cho các cột. Query: `columns` (CSV, tùy chọn — mặc định tất cả), `top_n` (1–20, mặc định 5), `max_rows` (1–50000, mặc định 50000). Trả `200` với `{ charts: [...] }` — **một phần tử cho mỗi cột** (không phải 3 mảng tách biệt): trường chung `column_key`, `column_name`, `data_type`, `total_records`, `sampled_records`, `truncated`, `missing_count`, `missing_ratio`; cột **số** có thêm `histogram` (`method`, `bins`) và `box_plot` (`q1`, `median`, `q3`, `whisker_low`, `whisker_high`, `outside_count`, `n`); cột **chuỗi/boolean** có thêm `category` (`top_n`, `items`, `other`, `distinct_count`); cột **date** chỉ có trường chung. Tối đa 50 cột mỗi lần gọi.
 >
-> Chi tiết: [`20_overload_guard_gd0_gd4.md`](./20_overload_guard_gd0_gd4.md) (GĐ4), [`22_analysis_concurrency_guard.md`](./22_analysis_concurrency_guard.md) (bối cảnh GĐ6).
+> Chi tiết: [`20_overload_guard_gd0_gd4.md`](../../restructures/20_overload_guard_gd0_gd4.md) (GĐ4), [`22_analysis_concurrency_guard.md`](../../restructures/22_analysis_concurrency_guard.md) (bối cảnh GĐ6).
 
 > **v8.4 — OPEN-03/04/05 + OPEN-06 (2026-11-19): dataset & cấu hình phân tích bất biến.**
 >
@@ -919,7 +924,7 @@ Cột "Quyền" dùng ký hiệu từ ma trận Phần 6 v7 mục 3.5. `SELF` = 
 | 58 | `ANALYSIS-03` Kết quả phân tích (DQ-05 + tương quan + VIF + nhận xét AI) | GET | `/projects/{projectId}/analysis/result` | có quyền xem |
 | 59 | `AI-01` Trạng thái job AI | GET | `/analysis/jobs/{jobId}` | có quyền xem |
 | 60 | `AI-01` Thử lại AI job *(v8.4 — không giới hạn số lần retry)* | POST | `/analysis/jobs/{jobId}/retry` | PROJ-MEMBER+ |
-| 61 | `AI-01` Gắn kết quả AI đã grounding *(v8, mới)* | POST | `/analysis/jobs/{jobId}/result` | PROJ-MEMBER+ (AI nội bộ) |
+| 61 | `AI-01` Gắn kết quả AI đã grounding *(v8, mới)* | POST | `/analysis/jobs/{jobId}/result` | **SYS-ADMIN** — tắt (`404`) khi `NODE_ENV=production` *(v15; trước: PROJ-MEMBER+)* |
 
 > **v8 — sửa lệch so với v7:** v7 ghi `PUT /projects/{projectId}/analysis/config`, mã nguồn dùng **`POST`** (`@HttpCode(200)`) và có thêm route `GET` xem cấu hình. Route `POST /analysis/jobs/{jobId}/result` là **kênh nội bộ** để worker AI đẩy kết quả đã grounding — không phải endpoint người dùng gọi tay.
 >
@@ -1091,6 +1096,8 @@ Bảng trên **không** còn đếm dòng "không có endpoint" vào tổng như
 2. Nhận xét **không** làm thay đổi `input_fingerprint` → không làm kết quả cũ mất hiệu lực.
 3. `PATCH /feedback/{feedbackId}` chỉ chủ nhận xét được sửa → người khác nhận `FORBIDDEN`.
 4. Nhận xét gắn `authorId`; hiển thị tên hiển thị, không hiển thị email.
+
+> **v14 (2026-11-24):** response mẫu ở trên là thiết kế v3. Shape thực tế (chuẩn theo mã nguồn, khớp Phần 6 §3.5b quy tắc 6) và các quy tắc mới (trạng thái lần phân tích, `meta.limit`, `summary`, audit) — xem mục 3.24.
 
 #### 3.17.2. Kênh realtime — Socket.IO
 
@@ -1359,6 +1366,95 @@ Quy tắc: `dq05.status = "assessed"` chỉ khi có ít nhất 01 quy tắc đư
 - Tổng kết `suspicions[].kind` thêm `negative_in_positive`, `zero_in_positive`, `row_all_measures_missing`, `missing_in_filled_group` (cấu trúc phần tử không đổi). API kết quả phân tích, `dq05` (vẫn `unassessed / no_rule_confirmed`) và prompt AI không đổi.
 
 
+### 3.23. Hợp đồng đợt sửa module data-view (v13)
+
+- **Trạng thái:** Đã thực hiện 2026-11-24 (test: Phần 13 v15 mục 3.28).
+- **Phạm vi:** `GET /datasets/{datasetId}/records`, `POST /datasets/{datasetId}/records/query`, `GET /datasets/{datasetId}/columns/{columnKey}/stats`, `GET /datasets/{datasetId}/charts`. **Không** thêm/xoá route, **không** đổi shape response.
+
+| # | Quy tắc | Trước | Sau (v13) |
+|---|---|---|---|
+| DV-1 | `limit` của 2 route records | DTO chặn 1–200, port/README ghi 500 | **1–500** ở cả DTO và `MAX_RECORD_LIMIT`; vượt → `VALIDATION_ERROR` |
+| DV-2 | Cursor khi có `sort` / `sort_field` | Chỉ chứa `row_index` → sang trang 2 bỏ sót dòng có `row_index` nhỏ hơn | Cursor opaque chứa **chữ ký sort** + giá trị keyset của dòng cuối (`cờ null`, giá trị đã ép kiểu, `row_index`) |
+| DV-3 | Cursor hỏng / sai kiểu | `POST /records/query` lặng lẽ quay về trang 1 | `VALIDATION_ERROR` ở cả 2 route. Cursor sinh từ truy vấn không sort dùng cho truy vấn có sort (hoặc sort khác) → `VALIDATION_ERROR` |
+| DV-4 | Cursor theo bộ lọc / hết hạn 24 giờ (§3.7 quy tắc 2, 3) | Không có | **Chưa thực thi — OPEN-DV-01.** Client vẫn phải bắt đầu lại từ đầu khi đổi bộ lọc |
+| DV-5 | Thứ tự null khi sort | Cột number/date: null cuối; cột string/boolean: null **đầu** khi `asc` | **Null (và giá trị không ép được kiểu) luôn xếp cuối**, cả `asc` lẫn `desc`, mọi kiểu cột; hoà → `row_index` tăng dần |
+| DV-6 | `value` của bộ lọc | Nhận mọi JSON (kể cả object `{ "$ne": null }` → MongoDB thực thi như toán tử) | Chỉ nhận `string` (≤ 500 ký tự) / `number` hữu hạn / `boolean`, hoặc mảng các giá trị đó (≤ 1000 phần tử) cho `between` / `in`; khác → `VALIDATION_ERROR` |
+| DV-7 | Giá trị số / ngày không đọc được cho cột `number` / `date` | Bộ lọc bị bỏ qua âm thầm (trả cả bảng) hoặc so sánh chuỗi thô | So sánh thứ tự (`greaterThan`…`lessThanOrEqual`, `between`) → `VALIDATION_ERROR` nêu cột và giá trị. `equals` / `notEquals` / `in` → khớp đúng chuỗi thô (để tìm ô sai kiểu trong cột số/ngày) |
+| DV-8 | Nhiều bộ lọc cùng cột qua key `c0` và tên hiển thị | Ghép AND | Ghép **OR** (cùng cột sau khi quy về key `cN`) |
+| DV-9 | `between` / `in` cho cột `date`; `in` cho cột `boolean` | `date between` không chạy (trả 0 dòng); `boolean in` không khớp `true` native | Hoạt động, khớp cả dữ liệu đã ép kiểu lẫn chuỗi legacy |
+| DV-10 | `contains`/`notContains`/`startsWith`/`endsWith` và `search` trên cột `number`/`boolean` | Không khớp giá trị đã lưu dạng số/boolean | So khớp trên dạng chuỗi của giá trị |
+| DV-11 | Định nghĩa trống | `isEmpty` chỉ tính `null`/thiếu/`''`; `null_count`, `missing_count` chỉ tính `null`/thiếu | `null` / thiếu / chuỗi toàn khoảng trắng (đúng §3.7) cho `isEmpty`/`isNotEmpty`, `stats.null_count`, `charts.missing_count` |
+| DV-12 | `search.value` | Giữ nguyên | Giữ nguyên, **không trim** (§3.7: có phân biệt khoảng trắng); chuỗi toàn khoảng trắng = không tìm |
+| DV-13 | `stats` cột hằng số (`min = max`) | 10 bucket, bucket cuối `bucket_start > bucket_end` | **1 bucket** `[min, max]` |
+| DV-14 | `stats` cột không phải `number` | Vẫn chạy thống kê số rồi bỏ | Không chạy thống kê số; response giữ như cũ (`histogram: []`, không `min`/`max`/`average`) |
+| DV-15 | `charts` cột `boolean` dữ liệu cũ | `'True'`, `'1'`, `true` tách thành nhiều nhóm | Gộp về `true` / `false` |
+| DV-16 | `charts` mẫu khi `truncated = true` | Thứ tự đọc không xác định | Lấy theo `row_index` tăng dần (ổn định giữa các lần gọi) |
+| DV-17 | `charts?columns=` có cột không tồn tại | Bỏ qua cột không khớp | **Giữ nguyên** (chỉ `NOT_FOUND` khi không khớp cột nào) |
+
+**OPEN-DV-01:** ràng buộc cursor theo bộ lọc + hạn 24 giờ (§3.7 quy tắc 2, 3) — hoãn theo quyết định người dùng 2026-11-24.
+
+**OPEN-DV-02 (tồn đọng, có từ trước v13):** chuỗi ngày **legacy** (lưu dạng chuỗi, nạp trước khi ép kiểu) được `$convert` của MongoDB đọc theo **UTC**, trong khi quy tắc nạp (`coerceDate`) hiểu ngày không có múi giờ là **UTC+7** → `equals`/`in`/so sánh trên chuỗi ngày legacy lệch 7 giờ. Dữ liệu nạp đúng quy trình (lưu `Date`) không bị ảnh hưởng.
+
+**Hiện thực:** `src/shared/domain/pagination/record-keyset-cursor.ts` (cursor), `RecordQueryRepository` (`modules/datasets/infrastructure/persistence/record-query.repository.ts` — alias sort + `$expr` keyset, bộ lọc theo kiểu cột, `$group` `$min/$max/$avg`), `DataViewService` (quy đổi key, validate cursor sớm), `data-view.controller.ts` (Zod). Port `RECORD_QUERY_PORT` chỉ **thêm**: `queryRecords` trả `nextCursor`, `getColumnStats(…, dataType?)`, `getColumnValues(…, knownTotal?)`.
+
+### 3.24. Hợp đồng đợt sửa module feedback (v14)
+
+- **Trạng thái:** Đã thực hiện 2026-11-24 (test: Phần 13 v16 mục 3.29).
+- **Phạm vi:** 7 route nhóm `FB-*` (§3.13 dòng 80–86). **Không** thêm/xoá route.
+
+| # | Quy tắc | Trước | Sau (v14) |
+|---|---|---|---|
+| FB-R1 | `meta` của `GET …/feedback` (FB-03/FB-04) | `{ nextCursor, hasMore }` | `{ nextCursor, hasMore, limit }` (đúng §3.5) |
+| FB-R2 | `summary` khi lọc `?label=` | Chỉ còn đếm nhãn đang lọc (nhánh dự phòng thì đếm đủ — hai nhánh lệch nhau) | Luôn đếm **mọi nhãn** của phạm vi (run hoặc finding); `?label` chỉ lọc `items` |
+| FB-R3 | `findingId` ở `GET …/findings/{findingId}/feedback` | Không kiểm tra độ dài | Trim, rỗng hoặc > 200 ký tự → `VALIDATION_ERROR` (như `POST`) |
+| FB-R4 | Trạng thái lần phân tích khi **tạo** nhận xét | Nhận mọi trạng thái | `POST …/findings/{findingId}/feedback`: chỉ `succeeded`. `POST …/feedback` (cả run): `succeeded` hoặc `failed`. Khác → `CONFLICT` (`Lần phân tích chưa hoàn tất`). `GET` không chặn |
+| FB-R5 | `findingId` có thuộc kết quả phân tích không | Không kiểm tra | **Vẫn không kiểm tra** — kết quả không sinh sẵn mã phát hiện (frontend tự dựng, vd `DQ-01:ten-cot`). Ghi RISK `FB-006` |
+| FB-R6 | Chủ nhận xét sửa/xoá khi **không còn quyền** project (bị gỡ khỏi project/workspace) hoặc project đã xoá | Vẫn sửa/xoá được | `FORBIDDEN` (mất quyền) / `NOT_FOUND` (project đã xoá) — cùng cơ chế kiểm tra quyền project như đọc nhận xét (Phần 6 §3.5b "Bảo mật"). *Làm rõ (v15):* thành viên workspace mặc định có quyền xem (`viewer`) mọi project trong workspace, nên người chỉ bị gỡ khỏi project mà **vẫn ở trong workspace** vẫn sửa/xoá được nhận xét của mình; `FORBIDDEN` chỉ khi không còn là thành viên project **và** không còn là thành viên workspace. |
+| FB-R7 | `feedbackId` sai định dạng ở `PATCH`/`DELETE /feedback/{feedbackId}` | `NOT_FOUND` | `VALIDATION_ERROR` |
+| FB-R8 | Owner / SYS-ADMIN xoá nhận xét vi phạm của người khác | Chỉ ghi log ứng dụng | Ghi **audit log** `FEEDBACK_MODERATION_DELETED` kèm nội dung bị xoá (`label`, `reason`, tác giả) — Phần 6 §3.5b quy tắc 4 |
+| FB-R9 | Chủ sửa nhận xét | Ghi đè, không dấu vết | Ghi audit log `FEEDBACK_UPDATED` kèm giá trị trước/sau (Phần 6: "sửa nhãn giữ lại bản ghi lịch sử nội bộ") |
+| FB-R10 | `promptVersion` lưu kèm nhận xét | Luôn `corr-v1` | Lấy từ đánh giá AI của lần phân tích; không có → `null`. `aiConfidence`/`aiRationale` = `null` (phát hiện DQ không có độ tin cậy AI) |
+| FB-R11 | Mẫu học lại RAG sinh từ nhận xét | Mô tả mẫu = `reason` nguyên văn (chỉ che email/SĐT) → vào prompt AI | Mô tả theo **khuôn** từ (loại lỗi, đặc tính cột, nhãn), **không** dùng `reason`; ≥ 3 người cùng nhãn mới vào kho — Phần 12 v15 §3.16.4 |
+| FB-R12 | Realtime `feedback.created` | `{ analysisId/projectId, feedbackId, label }` | Giữ nguyên — **không** có `reason` (§3.17.2 quy tắc 2) |
+
+**Shape response thực tế** (`POST` 201, phần tử `items[]` của `GET`, `PATCH` 200):
+
+```json
+{
+  "id": "…",
+  "analysisRunId": "…",
+  "findingId": "DQ-01:age",
+  "projectId": "…",
+  "label": "false_positive",
+  "reason": "…",
+  "suggestedSeverity": "low",
+  "aiConfidence": null,
+  "aiRationale": null,
+  "authorRoleAtTime": "member",
+  "createdAt": "2026-11-24T10:15:00.000Z",
+  "updatedAt": "2026-11-24T10:15:00.000Z",
+  "isMine": true,
+  "authorId": "…",
+  "authorDisplayName": "Nguyễn Văn A"
+}
+```
+
+- `authorId` **chỉ** có khi `isMine = true` (Phần 6 §3.5b quy tắc 6 — không lộ `user_id` người khác). `authorDisplayName = null` khi tài khoản tác giả không còn.
+- `GET …/feedback` trả `{ items, meta: { nextCursor, hasMore, limit }, summary: { <label>: <count> } }`.
+- `DELETE /feedback/{feedbackId}` trả `{ deleted: true }`.
+
+### 3.25. Vá sau rà soát commit (v15)
+
+- **Trạng thái:** Đã thực hiện 2026-11-24 (test: Phần 13 v17 mục 3.30).
+- **Nguồn:** rà soát bản audit các commit trên `Vqd_BE` (`131e14c` → `9dff652`).
+
+| # | Quy tắc | Trước | Sau (v15) |
+|---|---|---|---|
+| VA-1 | Quyền `POST /analysis/jobs/{jobId}/result` (nạp kết quả AI thủ công) | PROJ-MEMBER+ của project → member ghi đè được nhận xét AI mà cả project nhìn thấy | **Chỉ SYS-ADMIN** (đúng Phần 6 v9 §3.22); `NODE_ENV=production` → `NOT_FOUND`. Worker AI **không** dùng route này (gọi thẳng handler) nên không bị ảnh hưởng |
+| VA-2 | Audit job AI | Không ghi | `POST …/retry` ghi `AI_JOB_RETRIED`, `POST …/result` ghi `AI_RESULT_INGESTED` (actor, `jobId`, project/workspace) — Phần 6 v9 §3.22 |
+| VA-3 | `in` với mảng rỗng gọi thẳng qua `RECORD_QUERY_PORT` (bỏ qua DTO) trên cột number / boolean / date | Bộ lọc bị bỏ qua → trả **cả bảng** | Khớp **0 dòng**, giống cột chuỗi. HTTP vẫn chặn từ DTO (`VALIDATION_ERROR`) như mục 3.23 |
+| VA-4 | Đồng thuận mẫu RAG khi có cả `correct` và `partially_correct` | Đếm theo nhãn thô → 1 người `partially_correct` hạ trust mẫu "đúng" của 3 người `correct` xuống dưới ngưỡng | Đếm số tác giả khác nhau trên **mọi nhãn cùng ánh xạ một nhãn mẫu** — Phần 12 v16 §3.24 T1-3/T1-5 |
+
 ## 4. Đầu vào và đầu ra
 
 **Đầu vào**
@@ -1431,6 +1527,13 @@ Có API contract cùng ví dụ thành công/lỗi và liên kết tới tiêu c
 
 ## 7. Prompting log và lịch sử thay đổi
 
+- **Làm rõ v15 / 2026-11-25:** FB-R6 ghi rõ "không còn quyền" nghĩa là không còn là thành viên project lẫn workspace / Chạy thử API thật trước khi push phát hiện mô tả cũ dễ hiểu nhầm thành "chỉ cần gỡ khỏi project" / Chỉ làm rõ câu chữ, không đổi hành vi.
+- **Thực hiện v15 / 2026-11-24:** Hoàn tất code + test mục 3.25 / Người dùng duyệt plan / Đổi trạng thái sang đã thực hiện; audit ghi ở handler (`RetryJobHandler`, `IngestAiResultHandler`) qua tham số `actor` tuỳ chọn — worker gọi không kèm `actor` nên không ghi.
+- **Đề xuất v15 / 2026-11-24:** Vá sau rà soát commit (mục 3.25, VA-1…VA-4) / Người dùng yêu cầu kiểm tra bản audit các commit; chốt siết `/result` theo Phần 6 §3.22 / Thêm mục 3.25 + sửa §3.13 dòng 61; docs trước code.
+- **Thực hiện v14 / 2026-11-24:** Hoàn tất code + test mục 3.24 / Người dùng duyệt plan / Đổi trạng thái sang đã thực hiện.
+- **Đề xuất v14 / 2026-11-24:** Hợp đồng đợt sửa module `feedback` (mục 3.24, FB-R1…FB-R12) / Người dùng yêu cầu rà soát module `feedback` + plan sửa; chốt mẫu RAG theo khuôn, ngưỡng ≥ 3 người, chặn theo trạng thái lần phân tích / Thêm mục 3.24 + ghi chú §3.17.1; docs trước code.
+- **Thực hiện v13 / 2026-11-24:** Hoàn tất code + test mục 3.23 / Người dùng duyệt plan / Đổi trạng thái sang đã thực hiện; điều chỉnh khi cài: DV-7 chỉ báo lỗi với so sánh thứ tự (`equals`/`in` khớp chuỗi thô để tìm ô sai kiểu), ghi OPEN-DV-02 (múi giờ chuỗi ngày legacy, có từ trước).
+- **Đề xuất v13 / 2026-11-24:** Hợp đồng đợt sửa module `data-view` (mục 3.23, DV-1…DV-17) / Người dùng yêu cầu rà soát module `data-view` + plan sửa; chốt `limit` 500, cursor gắn sort (không gắn bộ lọc), null xếp cuối mọi kiểu, giữ hành vi `charts?columns=` / Thêm mục 3.23 + ghi chú §3.7; docs trước code.
 - **Hợp nhất v12 / 2026-11-24:** Hợp nhất nhánh `Vqd_BE` v11 với nhánh `backend` v8 / Merge `origin/backend` vào `Vqd_BE` (commit `131e14c`), người dùng yêu cầu đồng bộ docs (giai đoạn 2) / Gộp 3 chiều từ bản gốc chung; giữ mục của cả hai nhánh; dòng Trạng thái lấy của `backend`.
 - **Thực hiện đợt I / 2026-11-18:** Hoàn tất code + test / Người dùng duyệt plan đợt I / Đổi trạng thái sang đã thực hiện; điều chỉnh khi cài: kiểm tra dấu áp cho cả cột số vai trò phân loại (vd `passengers` 0–6), không chỉ cột định lượng.
 - **Đề xuất v11 / 2026-11-18:** Hợp đồng đợt I: 4 loại Nghi vấn tự phát hiện / Người dùng chọn tự phát hiện → Nghi vấn, không khai báo quy tắc (vá lỗi còn lại trong `local_VQD/MISSED_ERRORS*.md`) / Thêm mục 3.22; docs trước code.

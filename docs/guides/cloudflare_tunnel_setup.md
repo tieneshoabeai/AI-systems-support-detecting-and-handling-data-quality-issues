@@ -4,7 +4,7 @@
 ---
 
 ### THÔNG TIN TÀI LIỆU
-- **Tập tin:** `docs/cloudflare_tunnel_setup.md`
+- **Tập tin:** `docs/guides/cloudflare_tunnel_setup.md`
 - **Dự án:** Hệ thống AI hỗ trợ phát hiện và xử lý vấn đề về chất lượng dữ liệu *(Full-Stack Data Quality Management Platform with AI Assistance)*
 - **Học phần:** Lập trình JavaScript & TypeScript Nâng Cao — UTH
 - **Trạng thái:** Tài liệu hướng dẫn chính thức phục vụ nghiệm thu & chấm đồ án

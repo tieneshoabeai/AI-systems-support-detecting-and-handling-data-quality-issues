@@ -58,7 +58,7 @@ Làm rõ và thống nhất logic xử lý dữ liệu và phạm vi ai cho đ�
 
 ### 3.2. Tiêu chí DQ-01/DQ-02 đã xác nhận
 
-- Áp dụng tiêu chí nghiệp vụ tại [phần 2, mục 3.5.1–3.5.2](2_feature_catalog_v2.md#351-dq-01--tiêu-chí-dữ-liệu-thiếu-đã-xác-nhận). Đây là đầu vào thiết kế logic, chưa phải lựa chọn thư viện/thuật toán hoặc hoàn tất phần 12.
+- Áp dụng tiêu chí nghiệp vụ tại [phần 2, mục 3.5.1–3.5.2](../archive/restructures/2_feature_catalog_v2.md#351-dq-01--tiêu-chí-dữ-liệu-thiếu-đã-xác-nhận). Đây là đầu vào thiết kế logic, chưa phải lựa chọn thư viện/thuật toán hoặc hoàn tất phần 12.
 - Dữ liệu thiếu: ô không có giá trị, chuỗi rỗng/chỉ khoảng trắng; không tự coi `0`, `false` hoặc các chuỗi ký hiệu là thiếu. Lỗi chuyển kiểu thuộc DQ-03. Tính số lượng/tỷ lệ theo cột và số dòng thiếu một phần/toàn bộ trong phạm vi cột được chọn; không còn dòng thì báo không có dữ liệu, không trả tỷ lệ 0%.
 - Dữ liệu trùng: so khớp chính xác giá trị và kiểu sau đọc file trên toàn bộ cột được chọn; không tự chuẩn hóa chữ/dấu/khoảng trắng. Loại dòng thiếu toàn bộ khỏi việc nhóm trùng; dòng thiếu một phần chỉ nhóm khi vị trí thiếu và giá trị còn lại giống nhau, kèm ghi chú có dữ liệu thiếu.
 - Phân biệt số nhóm, số dòng trong nhóm và số dòng lặp ngoài một đại diện mỗi nhóm. Bằng chứng trong hệ thống giữ số dòng gốc, cột liên quan và giá trị ô; đầu vào AI là thống kê tổng hợp kèm tối đa 20 ô lỗi/cột đã che PII (mục 3.9, 3.10). Phát hiện thiếu/trùng không tự chứng minh lỗi nghiệp vụ và không tự xóa dữ liệu.

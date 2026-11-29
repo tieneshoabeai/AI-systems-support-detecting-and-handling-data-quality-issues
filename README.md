@@ -68,8 +68,10 @@ Hệ thống được thiết kế theo mô hình **Modular Monolith** phân t�
 ├── docs/
 │   ├── adr/                       # Quyết định kiến trúc (ADR-0002, ADR-0003)
 │   ├── api/                       # Tài liệu luồng API (login_workflow.md)
+│   ├── archive/                   # Tài liệu cũ, chỉ để tra lịch sử
 │   ├── frontend/                  # Đánh giá chất lượng & kế hoạch cải tiến frontend
 │   ├── frontend-handover/         # Bàn giao API & realtime cho nhóm frontend
+│   ├── guides/                    # Hướng dẫn Cloudflare Tunnel
 │   ├── modules/                   # Đặc tả kế hoạch theo mô-đun
 │   ├── prompt/                    # Kịch bản & slide thuyết trình luồng hệ thống
 │   ├── prompting/                 # Nhật ký sử dụng AI (log/)
@@ -464,6 +466,7 @@ pnpm test:benchmark   # Benchmark tổng
 | `src/backend/src/shared/README.md` | Kiến trúc tầng shared, event bus, outbox/inbox |
 | `src/backend/src/modules/README.md` | Tổng quan 13 module nghiệp vụ phẳng và luật phụ thuộc |
 | `src/backend/src/modules/*/README.md` | Đặc tả từng module nghiệp vụ |
+| `docs/README.md` | Mục lục tài liệu |
 | `docs/adr/0003-all-simple-modular-monolith.md` | ADR-0003: chuyển toàn bộ 13 module sang cấu trúc phẳng |
 | `docs/restructures/7_api_contracts_v8.md` | Hợp đồng API đầy đủ (85 route) |
 | `docs/restructures/24_open_decisions_resolved.md` | 24 quyết định thiết kế đã chốt |

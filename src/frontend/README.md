@@ -10,7 +10,7 @@ Mục tiêu của hệ thống là hỗ trợ phát hiện các vấn đề ch�
 
 Theo tài liệu dự án, lộ trình gồm **Core Platform** trước, sau đó là **AI hỗ trợ** phát hiện, giải thích và gợi ý xử lý. Người dùng kiểm tra và phê duyệt thao tác xử lý dữ liệu. Scene 3D hiện phục vụ trực quan và review giao diện, còn việc nối dữ liệu phân tích thật phụ thuộc hợp đồng của từng tính năng.
 
-Nguồn đối chiếu: [README dự án](../../README.md), [báo cáo tổng quan v5](../../docs/report_overview_v5.md), [đặc tả tính năng giai đoạn 1](../../docs/feature_spec_v4.md) và source backend. Mô tả mục tiêu trong docs không được dùng thay cho bằng chứng chức năng đã chạy.
+Nguồn đối chiếu: [README dự án](../../README.md), [báo cáo tổng quan v5](../../docs/archive/plan/report_overview_v5.md), [đặc tả tính năng giai đoạn 1](../../docs/archive/plan/feature_spec_v4.md) và source backend. Mô tả mục tiêu trong docs không được dùng thay cho bằng chứng chức năng đã chạy.
 
 Frontend dùng **React + TypeScript + Vite** và quản lý package bằng **Yarn**. Entry là [src/app/main.tsx](src/app/main.tsx).
 
